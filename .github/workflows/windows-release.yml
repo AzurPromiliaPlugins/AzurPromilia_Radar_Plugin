@@ -1,0 +1,33 @@
+name: Windows release checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check the public Git inventory
+        shell: pwsh
+        run: |
+          $difference = Compare-Object -CaseSensitive @(Get-Content release/source-files.txt) @(git -c core.quotepath=false ls-files)
+          if ($difference) {
+              $difference | Format-Table
+              throw 'The tracked files differ from the reviewed release sources.'
+          }
+      - name: Build matching release archives
+        run: python -B release/package.py
+      - name: Verify archive hashes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $versions = @(Get-ChildItem dist/releases -Directory)
+          if ($versions.Count -ne 1) { throw 'Expected one release directory in this checkout.' }
+          $release = $versions[0]
+          foreach ($entry in (Get-Content (Join-Path $release.FullName 'SHA256SUMS'))) {
+              $digest, $name = $entry -split '  ', 2
+              if ((Get-FileHash (Join-Path $release.FullName $name)).Hash -ne $digest) { throw "Hash mismatch for $name" }
+          }

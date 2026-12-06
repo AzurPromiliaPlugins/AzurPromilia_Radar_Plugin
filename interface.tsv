@@ -1,0 +1,105 @@
+en	zh-CN	zh-TW	ja	ko	th	id	vi
+Always on top	始终置顶	永遠置頂	常に最前面に表示	항상 위에 표시	อยู่ด้านบนเสมอ	Selalu di atas	Luôn ở trên cùng
+Close Radar	关闭雷达	關閉雷達	レーダーを閉じる	레이더 닫기	ปิดเรดาร์	Tutup Radar	Đóng radar
+Display range	显示范围	顯示範圍	表示範囲	표시 범위	ระยะแสดงผล	Jarak tampilan	Phạm vi hiển thị
+Waiting for parser feed	正在等待解析器数据	正在等待解析器資料	パケット解析データを待機中	분석기 데이터 대기 중	กำลังรอข้อมูลจากตัววิเคราะห์	Menunggu data penganalisis	Đang chờ dữ liệu phân tích
+Map and list filters	地图和列表筛选	地圖和清單篩選	マップとリストのフィルター	지도 및 목록 필터	ตัวกรองแผนที่และรายการ	Filter peta dan daftar	Bộ lọc bản đồ và danh sách
+You	自己	自己	自分	나	คุณ	Anda	Bạn
+Special Kibo	特殊奇波	特殊奇波	レアなキボ	특수 키보	Kibo พิเศษ	Kibo langka	Kibo hiếm
+Kibo eggs	奇波蛋	奇波蛋	キボのタマゴ	키보 알	ไข่ Kibo	Telur Kibo	Trứng Kibo
+Points of Interest	探索目标	探索目標	探索地点	탐색 지점	จุดน่าสนใจ	Titik menarik	Điểm đáng chú ý
+Daily chests	每日宝箱	每日寶箱	日替わり宝箱	일일 보물 상자	หีบรายวัน	Peti harian	Rương hằng ngày
+Books	书籍	書籍	書物	책	หนังสือ	Buku	Sách
+World coordinates in meters	世界坐标（米）	世界座標（公尺）	ワールド座標（メートル）	월드 좌표(미터)	พิกัดโลกเป็นเมตร	Koordinat dunia dalam meter	Tọa độ thế giới theo mét
+Entity	目标	目標	対象	대상	เป้าหมาย	Target	Đối tượng
+Distance	距离	距離	距離	거리	ระยะทาง	Jarak	Khoảng cách
+Map {0}  ·  POI {1}  ·  Daily chests {2}	地图 {0}  ·  探索目标 {1}  ·  每日宝箱 {2}	地圖 {0}  ·  探索目標 {1}  ·  每日寶箱 {2}	マップ {0}  ·  探索地点 {1}  ·  日替わり宝箱 {2}	지도 {0}  ·  탐색 지점 {1}  ·  일일 상자 {2}	แผนที่ {0}  ·  จุดน่าสนใจ {1}  ·  หีบรายวัน {2}	Peta {0}  ·  Titik menarik {1}  ·  Peti harian {2}	Bản đồ {0}  ·  Điểm khám phá {1}  ·  Rương hằng ngày {2}
+Special Kibo {0}  ·  Kibo eggs {1}  ·  Books {2}	特殊奇波 {0}  ·  奇波蛋 {1}  ·  书籍 {2}	特殊奇波 {0}  ·  奇波蛋 {1}  ·  書籍 {2}	レアなキボ {0}  ·  キボのタマゴ {1}  ·  書物 {2}	특수 키보 {0}  ·  키보 알 {1}  ·  책 {2}	Kibo พิเศษ {0}  ·  ไข่ Kibo {1}  ·  หนังสือ {2}	Kibo langka {0}  ·  Telur Kibo {1}  ·  Buku {2}	Kibo hiếm {0}  ·  Trứng Kibo {1}  ·  Sách {2}
+Packet data incomplete	封包数据不完整	封包資料不完整	パケットデータが不完全です	패킷 데이터가 불완전함	ข้อมูลแพ็กเก็ตไม่ครบ	Data paket tidak lengkap	Dữ liệu gói tin chưa đầy đủ
+Waiting for player position	正在等待玩家位置	正在等待玩家位置	プレイヤーの位置を待機中	플레이어 위치 대기 중	กำลังรอตำแหน่งผู้เล่น	Menunggu posisi pemain	Đang chờ vị trí người chơi
+Latest Kibo map-mark packet has no readable data	最新奇波地图标记封包无可读数据	最新奇波地圖標記封包無可讀資料	最新のキボマップマーカーパケットに読み取れるデータがありません	최근 키보 지도 표식 패킷에 읽을 수 있는 데이터가 없음	แพ็กเก็ตเครื่องหมาย Kibo ล่าสุดไม่มีข้อมูลที่อ่านได้	Paket penanda Kibo terbaru tidak berisi data yang dapat dibaca	Gói tin dấu Kibo mới nhất không có dữ liệu đọc được
+{0} awaiting position	{0} 个等待坐标	{0} 個等待座標	位置待ち {0} 件	위치 대기 {0}개	รอตำแหน่ง {0} รายการ	{0} menunggu posisi	{0} mục đang chờ vị trí
+{0} awaiting confirmation	{0} 个等待确认	{0} 個等待確認	確認待ち {0} 件	확인 대기 {0}개	รอยืนยัน {0} รายการ	{0} menunggu konfirmasi	{0} mục đang chờ xác nhận
+Range settings could not be saved	无法保存范围设置	無法儲存範圍設定	表示範囲の設定を保存できませんでした	범위 설정을 저장하지 못함	บันทึกการตั้งค่าระยะไม่ได้	Setelan jarak tidak dapat disimpan	Không thể lưu thiết lập phạm vi
+{0} (unverified)	{0}（未确认）	{0}（未確認）	{0}（未確認）	{0} (미확인)	{0} (ยังไม่ยืนยัน)	{0} (belum terverifikasi)	{0} (chưa xác minh)
+{0} (last seen)	{0}（上次发现）	{0}（上次發現）	{0}（前回の目撃）	{0} (마지막 발견)	{0} (พบล่าสุด)	{0} (terakhir terlihat)	{0} (lần thấy gần nhất)
+Player-centered minimap	以玩家为中心的小地图	以玩家為中心的小地圖	プレイヤーを中心としたミニマップ	플레이어 중심 미니맵	แผนที่ย่อที่มีผู้เล่นอยู่ตรงกลาง	Peta mini berpusat pada pemain	Bản đồ nhỏ lấy người chơi làm tâm
+Live capture	实时捕获	即時擷取	ライブキャプチャ	실시간 캡처	กำลังจับข้อมูลสด	Penangkapan langsung	Đang thu thập trực tiếp
+Reading replay	正在读取回放	正在讀取重播	リプレイ読み込み中	리플레이 읽는 중	กำลังอ่านไฟล์เล่นย้อนหลัง	Membaca rekaman	Đang đọc bản ghi phát lại
+Input complete	输入已读取完毕	輸入已讀取完畢	入力の読み込み完了	입력 완료	อ่านข้อมูลเสร็จแล้ว	Pembacaan selesai	Đã đọc xong dữ liệu
+No catalog for this map	此地图无目录数据	此地圖無目錄資料	このマップのカタログがありません	이 지도의 카탈로그가 없음	ไม่มีข้อมูลรายการสำหรับแผนที่นี้	Katalog peta ini tidak tersedia	Chưa có danh mục cho bản đồ này
+Some book read statuses are unknown	部分书籍的阅读状态未知	部分書籍的閱讀狀態未知	一部の書物の既読状態が不明です	일부 책의 읽기 상태를 알 수 없음	ไม่ทราบสถานะการอ่านของหนังสือบางเล่ม	Status baca beberapa buku belum diketahui	Chưa rõ trạng thái đọc của một số sách
+Kibo {0}	奇波 {0}	奇波 {0}	キボ {0}	키보 {0}	Kibo {0}	Kibo {0}	Kibo {0}
+{0} (type {1})	{0}（类型 {1}）	{0}（類型 {1}）	{0}（タイプ {1}）	{0} (유형 {1})	{0} (ประเภท {1})	{0} (jenis {1})	{0} (loại {1})
+Astraxiom	星律	星律	星の律動	별의 율동	จังหวะแห่งดวงดาว	Irama Bintang	Nhịp điệu sao
+Treasure chest	宝箱	寶箱	宝箱	보물 상자	หีบสมบัติ	Peti harta	Rương báu
+Daily treasure chest	每日宝箱	每日寶箱	日替わり宝箱	일일 보물 상자	หีบสมบัติรายวัน	Peti harta harian	Rương báu hằng ngày
+Kibo egg	奇波蛋	奇波蛋	キボのタマゴ	키보 알	ไข่ Kibo	Telur Kibo	Trứng Kibo
+Book	书籍	書籍	書物	책	หนังสือ	Buku	Sách
+Exploration challenge	探索挑战	探索挑戰	探索チャレンジ	탐색 도전	การท้าทายสำรวจ	Tantangan eksplorasi	Thử thách khám phá
+Mount trial	坐骑挑战	坐騎挑戰	マウントの試練	탈것 시련	บททดสอบพาหนะ	Ujian tunggangan	Thử thách thú cưỡi
+Kibo puzzle	奇波解谜	奇波解謎	キボの謎解き	키보 퍼즐	ปริศนา Kibo	Teka-teki Kibo	Câu đố Kibo
+Wumi puzzle	乌咪	烏咪	ウミィ	우미	ปริศนา Wumi	Teka-teki Wumi	Câu đố Wumi
+Repair puzzle	修复	修復	修復	복구 퍼즐	ปริศนาซ่อมแซม	Teka-teki perbaikan	Câu đố sửa chữa
+Puzzle mechanism	解谜机关	解謎機關	謎解きギミック	퍼즐 장치	กลไกปริศนา	Mekanisme teka-teki	Cơ quan giải đố
+World puzzle	世界解谜	世界解謎	フィールドの謎解き	필드 퍼즐	ปริศนาในโลก	Teka-teki dunia	Câu đố thế giới
+Puzzle encounter	解谜遭遇	解謎遭遇	謎解きイベント	퍼즐 이벤트	เหตุการณ์ปริศนา	Pertemuan teka-teki	Sự kiện giải đố
+Unsolved object	未解谜目标	未解謎目標	未解決の対象	미해결 대상	เป้าหมายที่ยังแก้ไม่สำเร็จ	Objek belum terselesaikan	Đối tượng chưa giải
+Rune challenge	符文挑战	符文挑戰	ルーンチャレンジ	룬 도전	การท้าทายรูน	Tantangan rune	Thử thách phù văn
+Combat challenge	战斗挑战	戰鬥挑戰	戦闘チャレンジ	전투 도전	การท้าทายต่อสู้	Tantangan tempur	Thử thách chiến đấu
+Kibo transformation	奇波变身	奇波變身	キボ変身	키보 변신	แปลงร่างเป็น Kibo	Berubah menjadi Kibo	Biến hình thành Kibo
+Windbell challenge	风铃草挑战	風鈴草挑戰	ウィンベルのチャレンジ	바람방울꽃 도전	การท้าทายดอกกระดิ่งลม	Tantangan bunga lonceng angin	Thử thách hoa chuông gió
+Ruin mechanism challenge	遗迹机关挑战	遺跡機關挑戰	遺跡ギミックのチャレンジ	유적 장치 도전	การท้าทายกลไกซากโบราณ	Tantangan mekanisme reruntuhan	Thử thách cơ quan di tích
+Torch challenge	火把挑战	火把挑戰	たいまつのチャレンジ	횃불 도전	การท้าทายคบเพลิง	Tantangan obor	Thử thách đuốc
+Guide plant challenge	指路草挑战	指路草挑戰	道しるべ草のチャレンジ	길잡이 풀 도전	การท้าทายต้นไม้นำทาง	Tantangan tanaman penunjuk jalan	Thử thách cỏ chỉ đường
+Combat chest challenge	战斗宝箱挑战	戰鬥寶箱挑戰	戦闘宝箱のチャレンジ	전투 보물 상자 도전	การท้าทายต่อสู้ชิงหีบ	Tantangan peti tempur	Thử thách chiến đấu lấy rương
+Push-box puzzle	推箱子解谜	推箱子解謎	箱押しパズル	상자 밀기 퍼즐	ปริศนาดันกล่อง	Teka-teki dorong kotak	Câu đố đẩy hộp
+Dragon altar challenge	龙纹祭坛挑战	龍紋祭壇挑戰	竜の祭壇チャレンジ	용의 제단 도전	การท้าทายแท่นบูชามังกร	Tantangan altar naga	Thử thách tế đàn rồng
+Ruin brick puzzle	遗迹砖块解谜	遺跡磚塊解謎	遺跡のブロックパズル	유적 벽돌 퍼즐	ปริศนาก้อนอิฐในซากโบราณ	Teka-teki balok reruntuhan	Câu đố xếp gạch di tích
+Tower stacking challenge	堆叠挑战	堆疊挑戰	積み上げチャレンジ	탑 쌓기 도전	การท้าทายซ้อนหอคอย	Tantangan susun menara	Thử thách xếp tháp
+Sozanka's Ladder	祖赞卡之梯	祖贊卡之梯	ソザンカのはしご	소잔카의 사다리	บันไดของโซซังกะ	Tangga Sozanka	Thang của Sozanka
+Sacred chest timing challenge	神圣宝箱限时挑战	神聖寶箱限時挑戰	聖なる宝箱のタイミングチャレンジ	신성한 보물 상자 타이밍 도전	การท้าทายจับจังหวะเปิดหีบศักดิ์สิทธิ์	Tantangan ketepatan waktu peti suci	Thử thách canh thời điểm mở rương thiêng
+Singing spirit challenge	歌唱息灵	歌唱息靈	歌うアウラ	노래하는 정령	วิญญาณร้องเพลง	Roh bernyanyi	Tinh linh ca hát
+Barrel bowling challenge	击倒木桶挑战	擊倒木桶挑戰	木樽倒しチャレンジ	나무통 볼링 도전	การท้าทายโบว์ลิงถังไม้	Tantangan boling tong	Thử thách ném đổ thùng gỗ
+Wumi picture puzzle	乌咪图画解谜	烏咪圖畫解謎	ウミィの絵のパズル	우미 그림 퍼즐	ปริศนาภาพ Wumi	Teka-teki gambar Wumi	Câu đố tranh Wumi
+Photography spot	拍照点	拍照點	撮影スポット	촬영 명소	จุดถ่ายภาพ	Tempat berfoto	Điểm chụp ảnh
+Scarecrow battle	稻草人战斗	稻草人戰鬥	かかし戦	허수아비 전투	การต่อสู้กับหุ่นไล่กา	Pertarungan orang-orangan sawah	Trận đánh bù nhìn
+Whack-a-mole challenge	打地鼠挑战	打地鼠挑戰	もぐらたたきチャレンジ	두더지 잡기 도전	การท้าทายตีตัวตุ่น	Tantangan pukul tikus tanah	Thử thách đập chuột chũi
+Tracking challenge	追踪挑战	追蹤挑戰	追跡チャレンジ	추적 도전	การท้าทายแกะรอย	Tantangan pelacakan	Thử thách truy dấu
+Kibo rescue challenge	奇波救援挑战	奇波救援挑戰	キボ救出チャレンジ	키보 구조 도전	การท้าทายช่วยเหลือ Kibo	Tantangan penyelamatan Kibo	Thử thách giải cứu Kibo
+Stronghold battle	群落战斗	群落戰鬥	群落の戦闘	거점 전투	การต่อสู้ในรัง	Pertempuran sarang	Trận đánh cứ điểm
+Wumi challenge	乌咪挑战	烏咪挑戰	ウミィのチャレンジ	우미 도전	การท้าทาย Wumi	Tantangan Wumi	Thử thách Wumi
+Sheepuff transformation	变身浮云	變身浮雲	クロディーメに変身	양 키보로 변신	แปลงร่างเป็น Sheepuff	Berubah menjadi Sheepuff	Biến hình thành Sheepuff
+Dulu Run	嘟噜快跑	嘟嚕快跑	ドゥルラン	둘루 달리기	วิ่งเลย Dulu	Lari Dulu	Dulu chạy nhanh
+Ruin combat trial	遗迹战斗挑战	遺跡戰鬥挑戰	遺跡の戦闘チャレンジ	유적 전투 시련	บททดสอบต่อสู้ในซากโบราณ	Ujian tempur reruntuhan	Thử thách chiến đấu di tích
+Ruin push-box puzzle	遗迹推箱子解谜	遺跡推箱子解謎	遺跡の箱押しパズル	유적 상자 밀기 퍼즐	ปริศนาดันกล่องในซากโบราณ	Teka-teki dorong kotak reruntuhan	Câu đố đẩy hộp di tích
+Ruin torch puzzle	遗迹火把解谜	遺跡火把解謎	遺跡のたいまつパズル	유적 횃불 퍼즐	ปริศนาคบเพลิงในซากโบราณ	Teka-teki obor reruntuhan	Câu đố đuốc di tích
+Ruin rotation puzzle	遗迹旋转机关	遺跡旋轉機關	遺跡の回転ギミック	유적 회전 퍼즐	ปริศนากลไกหมุนในซากโบราณ	Teka-teki putar reruntuhan	Câu đố xoay cơ quan di tích
+Add	添加	新增	追加	추가	เพิ่ม	Tambah	Thêm
+Track Kibos	追踪奇波	追蹤奇波	キボを追跡	키보 추적	ติดตาม Kibo	Lacak Kibo	Theo dõi Kibo
+Tracked Kibos	追踪的奇波	追蹤的奇波	追跡中のキボ	추적 중인 키보	Kibo ที่ติดตาม	Kibo yang dilacak	Kibo đang theo dõi
+Searching for {0}	正在寻找 {0}	正在尋找 {0}	{0} を探索中	{0} 찾는 중	กำลังค้นหา {0}	Mencari {0}	Đang tìm {0}
+{0} detected	已发现 {0} 只	已發現 {0} 隻	{0} 匹検出	{0}마리 감지됨	พบ {0} ตัว	{0} terdeteksi	Đã phát hiện {0} cá thể
+No Kibos selected	尚未选择奇波	尚未選擇奇波	キボが選択されていません	선택한 키보 없음	ยังไม่ได้เลือก Kibo	Belum ada Kibo yang dipilih	Chưa chọn Kibo
+Search by name	按名称搜索	依名稱搜尋	名前で検索	이름으로 검색	ค้นหาด้วยชื่อ	Cari berdasarkan nama	Tìm theo tên
+Name	名称	名稱	名前	이름	ชื่อ	Nama	Tên
+Element	属性	屬性	属性	속성	ธาตุ	Elemen	Thuộc tính
+All elements	全部属性	所有屬性	すべての属性	모든 속성	ทุกธาตุ	Semua elemen	Tất cả thuộc tính
+Kibo species	奇波种类	奇波種類	キボの種類	키보 종류	ชนิดของ Kibo	Jenis Kibo	Loài Kibo
+Apply	应用	套用	適用	적용	นำไปใช้	Terapkan	Áp dụng
+Cancel	取消	取消	キャンセル	취소	ยกเลิก	Batal	Hủy
+{0} selected	已选 {0} 种	已選 {0} 種	{0} 種選択中	{0}종 선택됨	เลือกแล้ว {0} ชนิด	{0} dipilih	Đã chọn {0} loài
+Kibo selections could not be saved	无法保存奇波选择	無法儲存奇波選擇	キボの選択を保存できませんでした	키보 선택을 저장하지 못했습니다	บันทึก Kibo ที่เลือกไม่ได้	Pilihan Kibo tidak dapat disimpan	Không thể lưu Kibo đã chọn
+Alternate color	异色	異色	異色	이색	สีพิเศษ	Warna alternatif	Màu khác
+Shiny	闪光	閃光	閃光	반짝임	เปล่งประกาย	Berkilau	Lấp lánh
+Star-color	星彩	星彩	星彩	별빛 색	สีดวงดาว	Warna bintang	Màu sao
+Neutral	无属性	無屬性	無属性	무속성	ไร้ธาตุ	Tanpa elemen	Vô thuộc tính
+Fire	火属性	火屬性	火属性	불 속성	ธาตุไฟ	Elemen api	Hệ hỏa
+Wind	风属性	風屬性	風属性	바람 속성	ธาตุลม	Elemen angin	Hệ phong
+Earth	地属性	地屬性	地属性	땅 속성	ธาตุดิน	Elemen tanah	Hệ thổ
+Wood	木属性	木屬性	木属性	나무 속성	ธาตุไม้	Elemen kayu	Hệ mộc
+Ice	冰属性	冰屬性	氷属性	얼음 속성	ธาตุน้ำแข็ง	Elemen es	Hệ băng
+Water	水属性	水屬性	水属性	물 속성	ธาตุน้ำ	Elemen air	Hệ thủy
+Lightning	雷属性	雷屬性	雷属性	번개 속성	ธาตุสายฟ้า	Elemen petir	Hệ lôi
+Light	光属性	光屬性	光属性	빛 속성	ธาตุแสง	Elemen cahaya	Hệ quang
+Dark	暗属性	暗屬性	闇属性	어둠 속성	ธาตุมืด	Elemen gelap	Hệ ám
