@@ -11,7 +11,7 @@ Radar is a plugin for the Azur Promilia Plugin Platform. It shows nearby and dis
 | Target | Detection range | Coverage details |
 | --- | --- | --- |
 | Special Kibos | **Full map** on first entry to each map after reset. **About 300 m** for later detections. | Reported mainland client behavior after the **04:00 Beijing time (UTC+8)** daily reset. Both ranges are unverified. |
-| Tracked wild Kibos | **Full map** | Shows wild Kibos on your watchlist. |
+| Tracked wild Kibos | **300 m** | Shows wild Kibos on your watchlist. |
 | Kibo eggs | **Full map for known locations** | Shows active wild eggs. |
 | Exploration targets | **Full map for known locations** | Covers Astraxioms, treasure chests, Kibo and Wumi puzzles, repair points, and exploration challenges on supported maps. Some targets require discovery or progress updates. |
 | Daily chests | **Full map for known locations** | Shows unopened daily chests. |
