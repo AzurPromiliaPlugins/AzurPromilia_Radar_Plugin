@@ -13,7 +13,6 @@ internal sealed class KiboPicker : Form
     private static readonly string[] Elements =
         { "Neutral", "Fire", "Wind", "Earth", "Wood", "Ice", "Water", "Lightning", "Light", "Dark" };
 
-    private readonly KiboSpecies[] species;
     private readonly TextBox search;
     private readonly ComboBox element;
     private readonly ListView results;
@@ -25,8 +24,6 @@ internal sealed class KiboPicker : Form
     public KiboPicker(IEnumerable<uint> selected)
     {
         SelectedSpecies = new HashSet<uint>(selected);
-        species = KiboSpecies.All.OrderBy(kibo => kibo.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(kibo => kibo.Id).ToArray();
 
         Text = LocalText.Text("Track Kibos");
         StartPosition = FormStartPosition.CenterParent;
@@ -68,6 +65,7 @@ internal sealed class KiboPicker : Form
         };
         results.Columns.Add(LocalText.Text("Name"), 220);
         results.Columns.Add(elementLabel, 140);
+        results.ListViewItemSorter = Comparer<ListViewItem>.Create(CompareResults);
         results.ClientSizeChanged += delegate { ResizeResultColumns(); };
         layout.Controls.Add(results, 0, 2);
         layout.SetColumnSpan(results, 2);
@@ -99,7 +97,7 @@ internal sealed class KiboPicker : Form
         try
         {
             results.Items.Clear();
-            foreach (var kibo in species)
+            foreach (var kibo in KiboSpecies.All)
             {
                 if (selectedElement >= 0 && !kibo.Elements.Contains(selectedElement)) continue;
                 if (query.Length != 0 && !kibo.Names.Values.Any(name => MatchesName(name, query))) continue;
@@ -138,6 +136,18 @@ internal sealed class KiboPicker : Form
         if (args.NewValue == CheckState.Checked) SelectedSpecies.Add(id);
         else SelectedSpecies.Remove(id);
         UpdateSelectedCount();
+        // Finish the native checkbox update before moving the row.
+        results.BeginInvoke((MethodInvoker)results.Sort);
+    }
+
+    private int CompareResults(ListViewItem left, ListViewItem right)
+    {
+        var leftId = (uint)left.Tag;
+        var rightId = (uint)right.Tag;
+        var selectionOrder = SelectedSpecies.Contains(rightId).CompareTo(SelectedSpecies.Contains(leftId));
+        if (selectionOrder != 0) return selectionOrder;
+        var nameOrder = StringComparer.CurrentCultureIgnoreCase.Compare(left.Text, right.Text);
+        return nameOrder != 0 ? nameOrder : leftId.CompareTo(rightId);
     }
 
     private void UpdateSelectedCount()
