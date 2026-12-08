@@ -72,7 +72,7 @@ def build(output):
                         "-DistributionDirectory", str(windows)], cwd=source, check=True)
         for name in ("LICENSE", "THIRD_PARTY.md"):
             shutil.copyfile(source / name, windows / name)
-        guides = {"README.md", "README.zh-CN.md"}
+        guides = {"README.md", "README.en-US.md"}
         for name in guides:
             shutil.copyfile(source / "release" / name, windows / name)
         files = {PLUGIN + ".dll", "LICENSE", "THIRD_PARTY.md"} | guides

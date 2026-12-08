@@ -1,7 +1,7 @@
-# Azur Promilia Radar Plugin for Windows x64
+# 《蓝色星原：旅谣》Windows x64 雷达插件
 
-**English (US)** · [简体中文](README.zh-CN.md)
+**简体中文** · [English (US)](README.en-US.md)
 
-Verify the Windows ZIP against `SHA256SUMS`. For a trusted release, run `Unblock-File -LiteralPath .\AzurPromilia_Radar_Plugin-<version>-win-x64.zip` before extracting it. Copy `AzurPromilia_Radar_Plugin.dll` to the Azur Promilia Packet Parser's `plugins` directory or use **Add DLL…** in the parser. Enable the plugin and open a replay or start capture. The plugin uses managed manifest ABI version 1.
+用 `SHA256SUMS` 校验 Windows ZIP。确认来源可信后，在解压前运行 `Unblock-File -LiteralPath .\AzurPromilia_Radar_Plugin-<version>-win-x64.zip`，并将 `<version>` 替换为实际版本号。将 `AzurPromilia_Radar_Plugin.dll` 复制到 Azur Promilia Packet Parser 的 `plugins` 目录，或在解析器中使用 **添加 DLL…** 选择它。启用插件后即可打开回放或开始采集。插件使用第 1 版托管插件清单 ABI。
 
-The matching source ZIP includes build and usage instructions. See `LICENSE` and `THIRD_PARTY.md` for license and catalog notices.
+对应的源码 ZIP 包含构建和使用说明。有关许可证和图录数据来源，请参阅 `LICENSE` 和 `THIRD_PARTY.md`。

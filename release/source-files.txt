@@ -10,8 +10,8 @@ LICENSE
 Localization/LocalText.cs
 Localization/README.md
 Localization/local_text.py
+README.en-US.md
 README.md
-README.zh-CN.md
 THIRD_PARTY.md
 assets/AzurPromilia_Radar_Plugin.ico
 book_history.py
@@ -31,8 +31,8 @@ plugin_sdk/PluginManifest.cs
 puzzle-catalog.json
 puzzle_tracker.py
 radar_plugin.py
+release/README.en-US.md
 release/README.md
-release/README.zh-CN.md
 release/Version.cs
 release/package.py
 release/source-files.txt

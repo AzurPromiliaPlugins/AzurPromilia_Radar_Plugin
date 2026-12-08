@@ -1,57 +1,57 @@
-# Azur Promilia Radar Plugin
+# 《蓝色星原：旅谣》雷达插件
 
-**English (US)** · [简体中文](README.zh-CN.md)
+**简体中文** · [English (US)](README.en-US.md)
 
-## Description
+## 简介
 
-Radar is a plugin for the Azur Promilia Plugin Platform. It shows nearby and distant targets on a minimap centered on your character and lists them by distance.
+雷达是《蓝色星原：旅谣》插件平台的插件。它在以角色为中心的小地图上标出已知的近处和远处目标，并按距离排列目标列表。
 
-![Radar minimap with tracked wild Kibos and a list of their coordinates and distances](docs/images/radar-minimap.png)
+![雷达小地图显示追踪的野生奇波，下方列表显示坐标和距离](docs/images/radar-minimap.png)
 
-| Target | Detection range | Coverage details |
+| 追踪目标 | 探测范围 | 覆盖说明 |
 | --- | --- | --- |
-| Special Kibos | **Full map** on first entry to each map after reset. **About 300 m** for later detections. | Reported mainland client behavior after the **04:00 Beijing time (UTC+8)** daily reset. Both ranges are unverified. |
-| Tracked wild Kibos | **300 m** | Shows wild Kibos on your watchlist. |
-| Kibo eggs | **Full map for known locations** | Shows active wild eggs. |
-| Exploration targets | **Full map for known locations** | Covers Astraxioms, treasure chests, Kibo and Wumi puzzles, repair points, and exploration challenges on supported maps. Some targets require discovery or progress updates. |
-| Daily chests | **Full map for known locations** | Shows unopened daily chests. |
-| Books | **Full map for known locations** | Shows unread books on supported maps once read status is available. |
+| 特殊奇波 | **全图**（刷新后首次进入每张地图），之后新发现的目标约在 **300 米**内。 | 据国服玩家观察，每日**北京时间 04:00（UTC+8）**刷新。两种探测范围均尚未验证。 |
+| 追踪的野生奇波 | **300 米** | 显示追踪列表中的野生奇波。 |
+| 奇波蛋 | **全图（已知位置）** | 显示处于可拾取状态的野外奇波蛋。 |
+| 探索目标 | **全图（已知位置）** | 覆盖支持地图上的星律、宝箱、奇波解谜、乌咪、修复点和探索挑战。部分目标需要先发现或等待进度更新。 |
+| 每日宝箱 | **全图（已知位置）** | 显示尚未开启的每日宝箱。 |
+| 书籍 | **全图（已知位置）** | 获取已读状态后，在支持的地图上显示未读书籍。 |
 
-Full-map coverage applies to targets known from the game data or the bundled location catalog on the current map. The separate **Display range** slider controls the minimap's **150–500 m** zoom. Known targets beyond it appear as edge arrows and remain in the list.
+全图覆盖适用于当前地图上通过游戏数据或随附点位图录获知的目标。界面上的**显示范围**滑块用于调整小地图的缩放范围，范围为 **150 至 500 米**。已知目标超出显示范围时，以边缘箭头表示，并保留在目标列表中。
 
-## Installation
+## 安装
 
-1. Install the Azur Promilia Plugin Platform. Radar requires managed plugin manifest ABI version 1.
-2. Download Radar’s Windows ZIP and verify it against the release’s `SHA256SUMS`. For a trusted ZIP, run `Unblock-File -LiteralPath .\AzurPromilia_Radar_Plugin-<version>-win-x64.zip` before extracting it. Substitute the downloaded version for `<version>`.
-3. Copy `AzurPromilia_Radar_Plugin.dll` into the platform’s `plugins` directory or select it with **Add DLL…**. Stop the session and close the Radar window before replacing an installed DLL.
+1. 安装《蓝色星原：旅谣》插件平台。雷达需要第 1 版托管插件清单 ABI。
+2. 下载雷达的 Windows ZIP，并用同一版本的 `SHA256SUMS` 校验。确认来源可信后，在解压前运行 `Unblock-File -LiteralPath .\AzurPromilia_Radar_Plugin-<version>-win-x64.zip`，将 `<version>` 替换为实际下载的版本号。
+3. 将 `AzurPromilia_Radar_Plugin.dll` 复制到插件平台的 `plugins` 目录，或使用 **添加 DLL…** 选择它。替换已安装的 DLL 前，请先停止本次采集或回放，并关闭雷达窗口。
 
-## Usage
+## 使用
 
-- Enable **Radar** before entering the map, then select **Start** for live capture or **Open replay…** for a saved capture. Starting before map entry lets Radar receive the initial map and progress data.
-- Click **Add** to choose wild Kibo species to track. Search by Chinese or Japanese name, filter by element, select species, and click **Apply**. The watchlist shows how many individuals Radar has detected. Special Kibos appear automatically with their reported traits.
-- Click a legend label to show or hide its markers and rows. The header counts known targets, including targets outside the display range and targets awaiting coordinates. A hollow marker can indicate an approximate group location or an unverified target.
-- Completed targets disappear as their progress updates. During the same session, Radar can retain last-seen Special Kibo locations when returning to a map. A new world owner, channel, or capture clears those locations.
+- 在进入地图前勾选 **雷达**。实时采集时点击 **开始**，回放时点击 **打开回放…**。进入地图前开始采集，可获取初始地图信息和进度。
+- 点击 **添加** 选择要追踪的野生奇波。可按中文或日文名称搜索，也可按属性筛选。选好种类后点击 **应用**。追踪清单会显示已探测到的个体数量。特殊奇波会自动显示，并标注游戏上报的特性。
+- 点击图例可切换对应的标记和列表项。顶部统计包含已知目标，包括超出显示范围和暂缺坐标的目标。空心标记可能代表群落的大致位置或尚未确认的目标。
+- 游戏更新进度后，已完成目标会消失。同一次采集中返回地图时，雷达可保留特殊奇波上次出现的位置。更换世界所有者、线路或采集会话时会清除这些位置。
 
-For command-line replay, run this from the platform’s installation directory.
+使用命令行回放时，请在插件平台的安装目录运行以下命令。
 
 ```powershell
 .\AzurPromilia_PacketParser.exe --plugin AzurPromilia_Radar_Plugin --replay .\session.capture
 ```
 
-## Build
+## 构建
 
-Use Windows x64, PowerShell, and the .NET Framework 4.x x64 compiler. Run these commands from the Radar repository root.
+需要 Windows x64、PowerShell 和 .NET Framework 4.x 的 x64 编译器。在雷达仓库根目录运行以下命令。
 
 ```powershell
 .\build_plugin.ps1
 python -B .\release\package.py
 ```
 
-The first command builds the DLL into `dist/`. Use `-DistributionDirectory` to specify a different destination. The second creates the Windows ZIP, matching source ZIP, and checksums in `dist/releases/<version>/`. Radar builds independently using its included SDK and localization source.
+第一条命令将 DLL 输出到 `dist/`。可用 `-DistributionDirectory` 指定其他输出目录。第二条命令将 Windows ZIP、对应的源码 ZIP 及校验文件输出到 `dist/releases/<version>/`。雷达使用仓库内的 SDK 和本地化源码，可独立构建。
 
-### Tests
+### 测试
 
-Clone the platform repository beside Radar, or set `AZUR_PARSER_SOURCE` to the directory that contains `analyze_capture.py`. Install the platform’s pinned Protobuf dependency with the interpreter used for tests.
+将插件平台仓库克隆到与雷达仓库并列的目录，或将 `AZUR_PARSER_SOURCE` 指向包含 `analyze_capture.py` 的目录。使用运行测试的 Python 解释器安装插件平台指定版本的 Protobuf 依赖。
 
 ```powershell
 $env:AZUR_PARSER_SOURCE = (Resolve-Path ..\AzurPromilia_PacketParser).Path
@@ -60,4 +60,4 @@ python -B -m unittest discover -s .\tests
 python -B -m unittest discover -s .\KiboTracker\tests
 ```
 
-The DLL includes the Radar model and catalogs. Run `python -B build_catalog.py` or `python -B build_kibo_catalog.py` to regenerate the location or Kibo catalog from the pinned mainland client data. [Interface languages and terminology](Localization/README.md)
+雷达模型和图录均内置于 DLL。可运行 `python -B build_catalog.py` 或 `python -B build_kibo_catalog.py`，用指定版本的国服客户端数据重新生成点位图录或奇波图录。[界面语言和游戏术语（英文）](Localization/README.md)
