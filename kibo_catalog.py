@@ -13,12 +13,17 @@ class KiboCatalog:
         self.wild_packs = frozenset(raw.get("wildPacks", ()))
         self._fixed_slots = raw.get("fixedSlots", {})
         self._fixed_wild_slots = raw.get("fixedWildSlots", {})
+        self._random_group_slots = raw.get("randomGroupSlots", {})
 
     def species(self, enemy, pack):
         return self._enemies.get(enemy) or self._packs.get(pack)
 
     def fixed_species(self, map_id, object_id, index):
         slots = self._fixed_slots.get(str(map_id), {}).get(str(object_id), ())
+        return slots[index] if 0 <= index < len(slots) else None
+
+    def random_species(self, group_id, index):
+        slots = self._random_group_slots.get(str(group_id), ())
         return slots[index] if 0 <= index < len(slots) else None
 
     def uniform_fixed_species(self, map_id, object_id):

@@ -21,7 +21,7 @@
 
 ## 安装
 
-1. 安装《蓝色星原：旅谣》插件平台。雷达需要第 1 版托管插件清单 ABI。
+1. 安装[《蓝色星原：旅谣》插件平台](https://github.com/AzurPromiliaPlugins/AzurPromilia_PacketParser)。雷达需要第 1 版托管插件清单 ABI。
 2. 下载雷达的 Windows ZIP，并用同一版本的 `SHA256SUMS` 校验。确认来源可信后，在解压前运行 `Unblock-File -LiteralPath .\AzurPromilia_Radar_Plugin-<version>-win-x64.zip`，将 `<version>` 替换为实际下载的版本号。
 3. 将 `AzurPromilia_Radar_Plugin.dll` 复制到插件平台的 `plugins` 目录，或使用 **添加 DLL…** 选择它。替换已安装的 DLL 前，请先停止本次采集或回放，并关闭雷达窗口。
 

@@ -24,9 +24,10 @@ PLAYABLE_SYNC = (2, 9400)
 BOOK_TASK_SYNC = (2, 9853)
 BOOK_COLLECTION_SYNC = (2, 11025)
 BOOK_READ = (2, 11027)
+ECOLOGY_SYNC = (2, 9190)
 DYNAMIC_SYNC = {(2, 9198), (2, 9200)}
 PUZZLE_ROUTES = {(2, code) for code in (9133, 9139, 9170, 11075)} | DYNAMIC_SYNC | {
-    PLAYABLE_SYNC, BOOK_TASK_SYNC, BOOK_COLLECTION_SYNC, BOOK_READ,
+    PLAYABLE_SYNC, BOOK_TASK_SYNC, BOOK_COLLECTION_SYNC, BOOK_READ, ECOLOGY_SYNC,
 }
 TRACKED_ROUTES = PACKET_IDS | PUZZLE_ROUTES
 KIBO_TRAITS = {
@@ -104,10 +105,12 @@ def load_catalog(path):
     elif path.is_file():
         raw = json.loads(path.read_text(encoding="utf-8"))
     else:
-        return {}, frozenset()
+        return {}, frozenset(), {}, {}
     maps = {int(map_id): {int(key): item for key, item in entries.items()}
             for map_id, entries in raw["maps"].items()}
-    return maps, frozenset(raw.get("egg_spawners", ()))
+    egg_names = {int(key): names for key, names in raw.get("egg_names", {}).items()}
+    ecology_eggs = {int(key): entry for key, entry in raw.get("ecology_eggs", {}).items()}
+    return maps, frozenset(raw.get("egg_spawners", ())), egg_names, ecology_eggs
 
 
 class Radar(KiboTracker):
@@ -118,6 +121,7 @@ class Radar(KiboTracker):
     def __init__(self, catalog_path, encounter_catalog=None, translate=None, kibo_catalog=None, locale="en"):
         self._catalog_path = catalog_path
         self._text = translate if translate is not None else str
+        self._locale = locale
         self._species = KiboCatalog(kibo_catalog, locale)
         load_catalog(catalog_path)
         self._encounter_locations = load_catalog(encounter_catalog)[0] if encounter_catalog is not None else {}
@@ -132,6 +136,8 @@ class Radar(KiboTracker):
         self._book_task_states = {}
         self._collected_books_by_map = {}
         self._book_maps_synced = set()
+        self._ecology_groups = {}
+        self._ecology_egg_steps = {}
         self._capture_second = 0
         super().__init__()
 
@@ -169,7 +175,7 @@ class Radar(KiboTracker):
             self._last_seen_kibos[key] = point
         self._restored_kibo_details = self._encounter_kibo_details.get(self.map_id, {})
 
-    def restore_book_progress(self, events):
+    def restore_capture_progress(self, events):
         history = Radar(self._catalog_path)
         for event in events:
             history.consume(event)
@@ -186,6 +192,21 @@ class Radar(KiboTracker):
             if map_id in history._book_maps_synced:
                 self._book_maps_synced.add(map_id)
             self._collected_books_by_map.setdefault(map_id, set()).update(history._collected_books_by_map.get(map_id, ()))
+            recovered = True
+        if history._ecology_groups or history._ecology_egg_steps:
+            self._ecology_groups = history._ecology_groups
+            self._ecology_egg_steps = history._ecology_egg_steps
+            recovered = True
+        if (self.player is None and self._pending_map is None and history.player is not None
+                and self.map_id in (None, history.map_id) and self.player_id in (None, history.player_id)):
+            self.map_id = history.map_id
+            self.player_id = history.player_id
+            self.player = history.player
+            self.control = history.control
+            self._control_confirmed = history._control_confirmed
+            self._player_time = history._player_time
+            self._pending_map = history._pending_map
+            self._entered = history._entered
             recovered = True
         return recovered
 
@@ -225,6 +246,8 @@ class Radar(KiboTracker):
             self._play_completion.clear()
             self._started_playables.clear()
             self._playable_full_sync = False
+            self._ecology_groups.clear()
+            self._ecology_egg_steps.clear()
             if not subscription_gap:
                 self._completed_by_map.clear()
                 self._encounters_by_map.clear()
@@ -247,6 +270,9 @@ class Radar(KiboTracker):
                 self._play_completion.clear()
                 self._started_playables.clear()
                 self._playable_full_sync = False
+            elif route == ECOLOGY_SYNC:
+                self._ecology_groups.clear()
+                self._ecology_egg_steps.clear()
             self.incomplete = True
             return True
         if kind != "packet":
@@ -258,6 +284,8 @@ class Radar(KiboTracker):
             self._capture_second = max(self._capture_second, timestamp_ns // 1_000_000_000)
         message_type = event["type"].rsplit(".", 1)[-1]
         fields = event["fields"]
+        if route == ECOLOGY_SYNC:
+            return self._read_ecology_eggs(fields)
         if route == BOOK_READ:
             self._read_books.update(book_id for book_id in fields.get("book_id", ()) if book_id)
             return True
@@ -361,7 +389,9 @@ class Radar(KiboTracker):
         for removed in world.get("del_objs", ()):
             key = as_int(removed)
             if key:
-                self._object_state.setdefault(key, {})["active"] = False
+                state = self._object_state.setdefault(key, {})
+                state["active"] = False
+                state.pop("random_encounter", None)
                 self._ordinary_rosters.pop(key, None)
         if (self.map_id == HOME_MAP_ID and notification.get("cmd") == 256 and self.player_id
                 and as_int(notification.get("player_id")) == self.player_id
@@ -417,6 +447,63 @@ class Radar(KiboTracker):
             if gate in unlocked:
                 self._object_state.setdefault(key, {"active": True})
 
+    def _read_ecology_eggs(self, fields):
+        catalog = load_catalog(self._catalog_path)[3]
+        previous_groups = self._ecology_groups.copy()
+        previous_steps = self._ecology_egg_steps.copy()
+        deleted_groups = set(fields.get("del_group", ()))
+        if deleted_groups:
+            for key in previous_groups:
+                if key[1] in deleted_groups:
+                    self._ecology_groups.pop(key)
+            for key, egg in catalog.items():
+                if egg["group_id"] in deleted_groups:
+                    self._ecology_egg_steps.pop(key, None)
+        for group in fields.get("group_data", ()):
+            group_key = group.get("map_id"), group.get("group_id")
+            previous_expiry = self._ecology_groups.get(group_key, (0, ()))[0]
+            expiry = group.get("next_time", previous_expiry)
+            if previous_expiry and expiry != previous_expiry:
+                for key, egg in catalog.items():
+                    if (egg["map_id"], egg["group_id"]) == group_key:
+                        self._ecology_egg_steps.pop(key, None)
+            self._ecology_groups[group_key] = expiry, frozenset(group.get("id_list", ()))
+        for key in fields.get("del_event", ()):
+            if key in catalog:
+                self._ecology_egg_steps[key] = None
+        for event in fields.get("event_data", ()):
+            key = event.get("id")
+            egg = catalog.get(key)
+            if egg is None:
+                continue
+            if event.get("template_id", egg["template_id"]) != egg["template_id"] or event.get("status"):
+                self._ecology_egg_steps[key] = None
+            elif "step" in event or "status" in event or key not in self._ecology_egg_steps:
+                self._ecology_egg_steps[key] = event.get("step", 0)
+        return previous_groups != self._ecology_groups or previous_steps != self._ecology_egg_steps
+
+    def _ecology_egg_markers(self):
+        if self.player is None:
+            return
+        catalog = load_catalog(self._catalog_path)[3]
+        for key, egg in catalog.items():
+            if egg["map_id"] != self.map_id:
+                continue
+            group = self._ecology_groups.get((egg["map_id"], egg["group_id"]))
+            if group is not None:
+                expiry, active = group
+                if key not in active or (expiry and self._capture_second >= expiry):
+                    continue
+            elif key not in self._ecology_egg_steps:
+                continue
+            if self._ecology_egg_steps.get(key, 0) is None:
+                continue
+            names = egg["names"]
+            label = names.get(self._locale) or names["zh-CN"]
+            point = egg["position"]
+            yield dict(coordinate(label, point), category="kibo_egg", markerId=f"ecology-egg:{key}",
+                       distance=self._distance(point), unverified=False)
+
     def _read_egg_search(self, fields):
         changed = False
         for result in fields.get("results", ()):
@@ -433,6 +520,7 @@ class Radar(KiboTracker):
                 continue
             if refresh and self._capture_second >= refresh:
                 state.pop("next_time", None)
+                state.pop("egg_spawner", None)
             state.update(refresh_category="kibo_egg", position=point, active=True, complete=False)
             changed = True
         return changed
@@ -442,16 +530,31 @@ class Radar(KiboTracker):
         if not key:
             return
         state = self._object_state.setdefault(key, {})
-        dynamic = obj.get("expand_data", {}).get("dynamic_obj", {})
+        expanded = obj.get("expand_data", {})
+        dynamic = expanded.get("dynamic_obj", {})
+        selected = expanded.get("random_battle_group", {}).get("random_groups")
+        if obj.get("active") is False or obj.get("complete") is True:
+            state.pop("random_encounter", None)
+        elif selected is not None:
+            state.pop("random_encounter", None)
+            # A single concrete group describes the server's chosen roster.
+            if (len(selected) == 1 and selected[0].get("type", 0) == 0
+                    and (group_id := selected[0].get("group_id"))):
+                state["random_encounter"] = group_id, obj.get("time")
+        elif (previous := state.get("random_encounter")) and "time" in obj and obj["time"] != previous[1]:
+            state.pop("random_encounter", None)
         if "spawner_id" in dynamic:
             spawner_id = as_int(dynamic["spawner_id"])
             if spawner_id in self._egg_spawners:
                 state["refresh_category"] = "kibo_egg"
+                state["egg_spawner"] = spawner_id
             elif (dynamic.get("source_type") in (3, "DOST_WORLD_REFRESH")
                   and spawner_id in DAILY_COFFER_SPAWNERS):
                 state["refresh_category"] = "daily_coffer"
             else:
                 state.pop("refresh_category", None)
+            if spawner_id not in self._egg_spawners:
+                state.pop("egg_spawner", None)
         placement = self._catalog.get(self.map_id, {}).get(key, {})
         is_egg = state.get("refresh_category") == "kibo_egg" or placement.get("category") == "kibo_egg"
         if is_egg:
@@ -543,6 +646,10 @@ class Radar(KiboTracker):
         pet = live_pet or self._species.species(enemy, None) or mark_pet
         if not pet and not enemy and fixed:
             pet = self._species.fixed_species(self.map_id, key[1], key[2])
+        elif not pet and not enemy and group_type is not None and key[0] == "object":
+            encounter = self._object_state.get(key[1], {}).get("random_encounter")
+            if encounter:
+                pet = self._species.random_species(encounter[0], key[2])
         if not pet and key[0] == "search":
             pet = self._species.uniform_fixed_species(self.map_id, key[1])
         if group_type is None and key in self._group_kibos:
@@ -610,6 +717,7 @@ class Radar(KiboTracker):
             snapshot.update(targets=[], unplacedTargets=[])
             return snapshot
         snapshot["kiboCandidates"], snapshot["kiboCounts"] = self._regular_kibos()
+        egg_names = load_catalog(self._catalog_path)[2]
         catalog = self._catalog.get(self.map_id, {})
         appearances = {key: (point, category) for key, point, category in self._puzzle_agents.values()}
         live_targets = {key for key, state in self._object_state.items() if state.get("found") or state.get("refresh_category")}
@@ -620,7 +728,7 @@ class Radar(KiboTracker):
             entry["quest_step_gate"] for entry in catalog.values()
             if "quest_step_gate" in entry and self._play_completion.get(entry.get("play_id")) is True
         }
-        targets, unplaced = [], []
+        targets, unplaced = list(self._ecology_egg_markers()), []
         books_pending = False
         for key in catalog.keys() | appearances.keys() | live_targets:
             candidate = catalog.get(key, {})
@@ -685,16 +793,22 @@ class Radar(KiboTracker):
             if unknown_type:
                 name = self._text("{0} (type {1})").format(name, unknown_type)
             label = f"{name} {book_id if book_id is not None else key}"
+            marker = {"category": icon}
+            if category == "kibo_egg":
+                spawner = live.get("egg_spawner") or candidate.get("egg_spawner")
+                names = egg_names.get(spawner, {})
+                label = names.get(self._locale) or names.get("zh-CN") or name
+                marker["markerId"] = f"egg:{key}"
+            marker["label"] = label
             point = live.get("position") or seen_point or candidate.get("position")
             if point is None:
                 if verified:
-                    unplaced.append({"label": label, "category": icon})
+                    unplaced.append(marker)
                 continue
             if self.player is None:
                 continue
             distance = self._distance(point)
-            marker = coordinate(label, point)
-            marker.update(category=icon, distance=distance, unverified=not verified,
+            marker.update(coordinate(label, point), distance=distance, unverified=not verified,
                           isChallenge=category == "challenge" or mount_challenge, completionObject=identity)
             targets.append(marker)
         if not catalog:

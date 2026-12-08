@@ -46,6 +46,13 @@ def main():
         row["id"]: [int(pack) for pack in row["enemyList"].split("|")]
         for row in groups["rows"] if row["enemyList"] and all(pack.isdecimal() for pack in row["enemyList"].split("|"))
     }
+    random_slots = {}
+    for row in groups["rows"]:
+        if row["enemyGroupType"] != 3:
+            continue
+        slots = [pack_pets.get(pack, 0) if pack in wild_packs else 0 for pack in group_packs.get(row["id"], ())]
+        if any(slots):
+            random_slots[row["id"]] = slots
     fixed_spawners = {row["id"] for row in spawners["rows"] if row["objectType"] == 50}
     fixed_slots = {}
     fixed_wild_slots = {}
@@ -64,6 +71,7 @@ def main():
     catalog = {
         "revision": REVISION, "species": species, "enemyPets": enemy_pets, "packPets": pack_pets,
         "wildPacks": sorted(wild_packs), "fixedSlots": fixed_slots, "fixedWildSlots": fixed_wild_slots,
+        "randomGroupSlots": random_slots,
     }
     (root / "kibo-catalog.json").write_text(
         json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8",

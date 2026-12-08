@@ -1,8 +1,10 @@
 """Radar's model lifecycle and map snapshots."""
 
 import sys
+from itertools import chain
+from time import monotonic
 
-from .book_history import book_history
+from .capture_history import CaptureHistory, is_progress_event
 from .local_text import language, translator
 from .puzzle_tracker import Radar
 
@@ -17,13 +19,17 @@ class Plugin:
                            translator(resources.get("interface.tsv"), locale), resources["kibo-catalog.json"], locale)
         self.status = "Live capture" if live else "Reading replay"
         self.view = view
-        self._book_history_pending = live
+        history = CaptureHistory(sys.argv[1:]) if live else None
+        self._history = history if history is not None and history.available else None
+        self._history_anchor = None
+        self._history_updates = []
+        self._history_retry_at = 0
         self.refresh()
 
     def restore(self, previous):
         if self.model.STATE_VERSION == previous.model.STATE_VERSION:
             self.model.__dict__.update({key: value for key, value in vars(previous.model).items()
-                                        if key not in ("_catalog_path", "_encounter_locations", "_text", "_species")})
+                                        if key not in ("_catalog_path", "_encounter_locations", "_text", "_locale", "_species")})
         else:
             self.model._play_completion.update(previous.model._play_completion)
             self.model._started_playables.update(previous.model._started_playables)
@@ -31,12 +37,33 @@ class Plugin:
         self.refresh()
 
     def dispatch(self, event):
-        recovered = False
-        if self._book_history_pending and event.get("kind") == "packet":
-            self._book_history_pending = False
-            recovered = self.model.restore_book_progress(book_history(event, sys.argv[1:]))
+        recovered = self._recover_progress(event)
         if self.model.consume(event) or recovered:
             self.refresh()
+
+    def _recover_progress(self, event):
+        if self._history is None:
+            return False
+        now = monotonic()
+        if event["kind"] == "packet":
+            if self._history_anchor is None:
+                self._history_anchor = event
+            if now >= self._history_retry_at:
+                prefix = self._history.before(self._history_anchor)
+                if prefix is not None:
+                    self._history = None
+                    self._history_anchor = None
+                    updates, self._history_updates = self._history_updates, []
+                    return self.model.restore_capture_progress(chain(prefix, updates))
+                # The diagnostic writer can still have the anchor packet buffered.
+                self._history_retry_at = now + 1
+        if self._history_anchor is not None and is_progress_event(event):
+            self._history_updates.append(event)
+            if len(self._history_updates) >= 256:
+                self._history = None
+                self._history_anchor = None
+                self._history_updates.clear()
+        return False
 
     def refresh(self):
         self.view(self.model.snapshot(self.status), replace=True)

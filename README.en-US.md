@@ -21,7 +21,7 @@ Full-map coverage applies to targets known from the game data or the bundled loc
 
 ## Installation
 
-1. Install the Azur Promilia Plugin Platform. Radar requires managed plugin manifest ABI version 1.
+1. Install the [Azur Promilia Plugin Platform](https://github.com/AzurPromiliaPlugins/AzurPromilia_PacketParser). Radar requires managed plugin manifest ABI version 1.
 2. Download Radar’s Windows ZIP and verify it against the release’s `SHA256SUMS`. For a trusted ZIP, run `Unblock-File -LiteralPath .\AzurPromilia_Radar_Plugin-<version>-win-x64.zip` before extracting it. Substitute the downloaded version for `<version>`.
 3. Copy `AzurPromilia_Radar_Plugin.dll` into the platform’s `plugins` directory or select it with **Add DLL…**. Stop the session and close the Radar window before replacing an installed DLL.
 

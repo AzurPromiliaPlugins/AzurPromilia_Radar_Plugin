@@ -18,7 +18,7 @@ sys.path[:0] = [str(REPO), str(REPO / "KiboTracker"), str(PARSER_SOURCE)]
 
 from analyze_capture import packet_events
 from google.protobuf.json_format import ParseDict
-from hook_source import Frame, RECORD
+from hook_source import Frame, RECORD, write_capture_frame
 from managed_plugin import EmbeddedModules
 from packet_parser import PacketParser
 from puzzle_tracker import Radar
@@ -31,7 +31,7 @@ class PuzzlePacketTests(unittest.TestCase):
     def load_radar_plugin(self):
         puzzle = REPO
         resources = {name: (puzzle / name).read_bytes()
-                     for name in ("radar_plugin.py", "puzzle_tracker.py", "playable_progress.py", "book_history.py",
+                     for name in ("radar_plugin.py", "puzzle_tracker.py", "playable_progress.py", "capture_history.py",
                                   "encounter-locations.json", "kibo_catalog.py", "kibo-catalog.json", "interface.tsv")}
         resources["local_text.py"] = (REPO / "Localization" / "local_text.py").read_bytes()
         resources["kibo_tracker.py"] = (REPO / "KiboTracker" / "kibo_tracker.py").read_bytes()
@@ -247,9 +247,13 @@ class PuzzlePacketTests(unittest.TestCase):
         self.assertEqual(snap["player"]["x"], 0)
         by_label = {target["label"]: target for target in snap["targets"]}
         self.assertEqual(by_label["Kibo 57:0"]["category"], "special_kibo")
-        self.assertEqual(by_label[f"Kibo egg {egg_id}"]["x"], 1400)
-        self.assertEqual(by_label["Kibo egg 2100014"]["x"], 11878)
-        self.assertNotIn("Kibo egg 2100020", by_label)
+        eggs = {target["completionObject"]: target for target in snap["targets"] if target["category"] == "kibo_egg"}
+        self.assertEqual(eggs[egg_id]["x"], 1400)
+        self.assertEqual(eggs[2100014]["x"], 11878)
+        self.assertEqual(eggs[egg_id]["label"], "普通的恩赞奇波蛋")
+        self.assertEqual(eggs[egg_id]["label"], eggs[2100014]["label"])
+        self.assertNotEqual(eggs[egg_id]["markerId"], eggs[2100014]["markerId"])
+        self.assertNotIn(2100020, eggs)
 
         self.packet(11077, {"search_type": 3}, direction=1)
         self.packet(9133, {"objs": [{"obj": {"obj_id": egg_id, "active": False, "complete": True}}]})
@@ -257,23 +261,52 @@ class PuzzlePacketTests(unittest.TestCase):
             {"obj_id": egg_id, "search_type": 1, "pos": {"x": 1400}},
             {"obj_id": 10000200, "search_type": 1, "pos": {"z": 6400}},
         ]})
-        by_label = {target["label"]: target for target in self.tracker.snapshot("Replay")["targets"]}
-        self.assertNotIn(f"Kibo egg {egg_id}", by_label)
-        self.assertEqual(by_label["Kibo egg 10000200"]["category"], "kibo_egg")
+        targets = {target["completionObject"]: target for target in self.tracker.snapshot("Replay")["targets"]
+                   if target["category"] == "kibo_egg"}
+        self.assertNotIn(egg_id, targets)
+        self.assertEqual(targets[10000200]["label"], "Kibo egg")
 
         self.packet(11077, {"search_type": 1}, direction=1)
         self.packet(9100, {"map_id": 101}, direction=1)
         self.assertFalse(self.tracker.snapshot("Replay")["targets"])
         self.enter(map_id=101)
         self.packet(11077, {"results": [{"obj_id": 10000200, "search_type": 1, "pos": {"z": 6400}}]})
-        self.assertNotIn("Kibo egg 10000200", self.markers())
+        self.assertFalse(any(target.get("markerId") == "egg:10000200"
+                             for target in self.tracker.snapshot("Replay")["targets"]))
+
+    def test_egg_name_follows_spawner_changes_and_does_not_leak_across_respawn(self):
+        self.tracker = Radar(REPO / "puzzle-catalog.json")
+        egg_id = 10000223
+        self.enter(map_id=101)
+
+        def set_spawner(spawner, next_time):
+            self.packet(9200, {"map_id": 101, "objs": [{"obj_id": egg_id, "active": True,
+                "next_time": next_time, "pos": {"x": 1400}, "expand_data": {"dynamic_obj": {"spawner_id": spawner}}}]})
+
+        def search(at):
+            self.packet(11077, {"search_type": 1}, direction=1, timestamp_ns=at)
+            self.packet(11077, {"results": [{"obj_id": egg_id, "search_type": 1, "pos": {"x": 1400}}]}, timestamp_ns=at)
+
+        search(1_000_000_000)
+        original = self.markers()["Kibo egg"]["markerId"]
+        set_spawner(550023, 10)
+        search(2_000_000_000)
+        self.assertEqual(self.markers()["普通奇波蛋·风"]["markerId"], original)
+        search(11_000_000_000)
+        self.assertEqual(self.markers()["Kibo egg"]["markerId"], original)
+        set_spawner(550019, 20)
+        self.assertEqual(self.markers()["稀有的丰壤奇波蛋"]["markerId"], original)
+        set_spawner(550030, 20)
+        self.assertEqual(self.markers()["奇特的奇波蛋·火"]["markerId"], original)
+        set_spawner(550018, 20)
+        self.assertEqual(self.markers()["普通的丰壤奇波蛋"]["markerId"], original)
 
     def test_story_egg_stays_hidden_in_world_sync_and_egg_search(self):
         self.tracker = Radar(REPO / "puzzle-catalog.json")
         self.enter({"obj_id": 600540, "active": True}, map_id=100)
 
         def eggs():
-            return {row["completionObject"] for row in self.tracker.snapshot("Replay")["targets"]
+            return {row["completionObject"]: row["label"] for row in self.tracker.snapshot("Replay")["targets"]
                     if row["category"] == "kibo_egg"}
 
         self.assertNotIn(600540, eggs())
@@ -282,7 +315,123 @@ class PuzzlePacketTests(unittest.TestCase):
             {"obj_id": 600540, "search_type": 1, "pos": {"x": 100}},
             {"obj_id": 2100026, "search_type": 1, "pos": {"x": 200}},
         ]})
-        self.assertEqual(eggs(), {2100026})
+        self.assertEqual(eggs(), {2100026: "火花雀蛋"})
+
+    def test_ecology_nests_are_visible_before_spawn_and_use_completion_from_login(self):
+        self.tracker = Radar(REPO / "puzzle-catalog.json")
+        key = 100013
+        gadoli = 100027
+        marker_id = f"ecology-egg:{key}"
+        gadoli_id = f"ecology-egg:{gadoli}"
+
+        def markers():
+            return {row.get("markerId"): row for row in self.tracker.snapshot("Replay")["targets"]}
+
+        def group(expiry):
+            return {"map_id": 100, "group_id": 10001, "id_list": [key, gadoli], "next_time": expiry}
+
+        def sync(step, **fields):
+            event = {"id": key, "template_id": 1003, "step": step, **fields}
+            self.packet(9190, {"event_data": [event]})
+
+        self.packet(9190, {"group_data": [group(60)], "event_data": [
+            {"id": gadoli, "template_id": 1022, "status": 1},
+        ]})
+        self.enter(map_id=100)
+        self.assertEqual(markers()[marker_id]["label"], "小浮蝶蛋")
+        self.assertNotIn(gadoli_id, markers())
+        self.assertNotIn("ecology-egg:100002", markers())
+        sync(4)
+        self.assertEqual(markers()[marker_id]["label"], "小浮蝶蛋")
+        sync(5, template_id=2004)
+        self.assertNotIn(marker_id, markers())
+        sync(5)
+        egg = markers()[marker_id]
+        self.assertEqual((egg["label"], egg["category"], egg["x"]),
+                         ("小浮蝶蛋", "kibo_egg", -64249.6))
+        self.enter(map_id=101)
+        self.assertNotIn(marker_id, markers())
+        self.enter(map_id=100)
+        self.assertIn(marker_id, markers())
+        self.packet(9190, {"group_data": [group(60)], "event_data": [{"id": gadoli, "template_id": 1022}]})
+        self.assertNotIn(gadoli_id, markers())
+        sync(5, status=1)
+        self.assertNotIn(marker_id, markers())
+        self.packet(9190, {"group_data": [group(120)]})
+        self.assertEqual(markers()[gadoli_id]["label"], "加多利蛋")
+        self.assertEqual(markers()[marker_id]["label"], "小浮蝶蛋")
+        self.packet(9190, {"del_event": [key]})
+        self.assertNotIn(marker_id, markers())
+        self.packet(9190, {}, timestamp_ns=120_000_000_000)
+        self.assertNotIn(gadoli_id, markers())
+
+    def test_late_reload_recovers_ecology_and_keeps_completions_during_diagnostic_buffering(self):
+        self.catalog = REPO / "puzzle-catalog.json"
+
+        def record(sequence, code, fields):
+            body = ParseDict(fields, self.parser.message_class(2, code)()).SerializeToString()
+            frame = Frame(RECORD, sequence, 0, 2, code, sequence * 1_000_000_000, body)
+            event = next(packet_events([frame], self.parser))
+            return frame, dict(event, sequence=event["sequence"] + 200)
+
+        group, _ = record(1, 9190, {
+            "group_data": [{"map_id": 100, "group_id": 10001, "next_time": 60,
+                            "id_list": [100002, 100013, 100027]}],
+            "event_data": [{"id": 100027, "template_id": 1022, "status": 1}],
+        })
+        entered, _ = record(2, 9103, {"cmd": 256, "map_id": 100, "player_id": 1, "map_info": {
+            "map_id": 100, "players": [{"player_id": 1, "group": {"control": HERO},
+                                       "move": [{"pos": {"x": 0}}]}],
+        }})
+        anchor, anchor_event = record(3, 9103, {"cmd": 1, "map_id": 100})
+        _, completion = record(4, 9190, {"event_data": [{"id": 100013, "template_id": 1003, "status": 1}]})
+        _, later = record(5, 9103, {"cmd": 1, "map_id": 100})
+        with TemporaryDirectory() as directory, patch.object(sys, "argv", ["parser", "--diagnostic-capture-dir", directory]):
+            path = Path(directory) / "diagnostic-20261208-210515-example.capture"
+            with path.open("wb") as stream:
+                for frame in (group, entered):
+                    write_capture_frame(stream, frame)
+            plugin = self.load_radar_plugin()
+            plugin.dispatch(anchor_event)
+            plugin.dispatch(completion)
+            self.assertIsNotNone(plugin._history)
+            with path.open("ab") as stream:
+                write_capture_frame(stream, anchor)
+            plugin._history_retry_at = 0
+            plugin.dispatch(later)
+
+        targets = plugin.model.snapshot("Live capture")["targets"]
+        self.assertEqual(plugin.model.map_id, 100)
+        self.assertEqual([row["markerId"] for row in targets if row.get("markerId", "").startswith("ecology-egg:")],
+                         ["ecology-egg:100002"])
+
+    def test_special_kibo_name_uses_the_selected_random_group_before_appearance(self):
+        self.tracker = Radar(REPO / "puzzle-catalog.json", REPO / "encounter-locations.json",
+                             kibo_catalog=(REPO / "kibo-catalog.json").read_bytes())
+        self.enter(map_id=101)
+        obj_id = 6500461
+        marker_id = f"kibo:object:{obj_id}:1"
+        chosen_group = {"type": 0, "group_id": 6142}
+
+        def report(time, **group):
+            self.packet(9103, {"cmd": 1, "map_id": 101, "map_info": {"objs": [{
+                "obj_id": obj_id, "active": True, "time": time, "expand_data": {"random_battle_group": {
+                    "world_indexes": [0, 1, 2], "special_index": 1, "special_type": 4, **group,
+                }},
+            }]}})
+
+        def name():
+            targets = self.tracker.snapshot("Replay")["targets"]
+            return next(target["label"] for target in targets if target.get("markerId") == marker_id)
+
+        report(100, random_groups=[chosen_group])
+        self.assertEqual(name(), "幽幽稻草人 (Star-color)")
+        report(100)
+        self.assertEqual(name(), "幽幽稻草人 (Star-color)")
+        report(200)
+        self.assertEqual(name(), f"Kibo {obj_id}:1 (Star-color)")
+        report(200, random_groups=[chosen_group, {"type": 0, "group_id": 99999}])
+        self.assertEqual(name(), f"Kibo {obj_id}:1 (Star-color)")
 
     def test_books_use_world_progress_and_disappear_on_pickup_or_read(self):
         self.tracker = Radar(REPO / "puzzle-catalog.json")
@@ -1037,7 +1186,7 @@ class PuzzlePacketTests(unittest.TestCase):
                   "expand_data": {"dynamic_obj": {"spawner_id": 50060, "source_type": "DOST_WORLD_REFRESH"}}}
         self.enter(map_id=100)
         self.packet(9198, {"map_id": 100, "objs": [egg, coffer]})
-        labels = {"Kibo egg 10000100", "Daily treasure chest 10000101"}
+        labels = {"普通的恩赞奇波蛋", "Daily treasure chest 10000101"}
         self.assertTrue(labels <= self.markers().keys())
         completions = [{"obj_id": obj["obj_id"], "complete": True} for obj in (egg, coffer)]
         self.packet(9200, {"map_id": 101, "objs": completions})

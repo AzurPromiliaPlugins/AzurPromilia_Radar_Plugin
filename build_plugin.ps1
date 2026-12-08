@@ -15,7 +15,7 @@ $sdk = Join-Path $workspace 'plugin_sdk\PluginManifest.cs'
 $plugin = Join-Path $dist 'AzurPromilia_Radar_Plugin.dll'
 $icon = Join-Path $PSScriptRoot 'assets\AzurPromilia_Radar_Plugin.ico'
 $kibo = Join-Path $workspace 'KiboTracker\kibo_tracker.py'
-$resources = @('puzzle_tracker.py', 'radar_plugin.py', 'playable_progress.py', 'book_history.py', 'kibo_catalog.py',
+$resources = @('puzzle_tracker.py', 'radar_plugin.py', 'playable_progress.py', 'capture_history.py', 'kibo_catalog.py',
     'puzzle-catalog.json', 'encounter-locations.json', 'kibo-catalog.json', 'interface.tsv') |
     ForEach-Object { "/resource:$(Join-Path $PSScriptRoot $_),$_" }
 $versionSource = Join-Path $PSScriptRoot 'release\Version.cs'

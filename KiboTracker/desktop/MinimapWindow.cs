@@ -47,14 +47,17 @@ internal sealed class MinimapWindow : Form
     private readonly Label status;
     private readonly MinimapRangeSettings rangeSettings;
     private readonly KiboWatchlist watchlist;
+    private readonly string positionPath;
+    private readonly System.Windows.Forms.Timer positionTimer = new System.Windows.Forms.Timer { Interval = 250 };
+    private readonly System.Windows.Forms.Timer refreshTimer = new System.Windows.Forms.Timer { Interval = 100 };
     private readonly TrackBar displayRange;
     private readonly MapCanvas canvas;
     private readonly DataGridView coordinates;
     private readonly List<MinimapCoordinate> rows = new List<MinimapCoordinate>();
+    private Point savedPosition;
     private HashSet<uint> selectedKibos;
     private MinimapSnapshot pending;
     private MinimapSnapshot current;
-    private int refreshQueued;
     private bool showSpecialKibos = true;
     private bool showTrackedKibos = true;
     private bool showKiboEggs = true;
@@ -66,12 +69,18 @@ internal sealed class MinimapWindow : Form
     private volatile bool inputClosed;
 
     public MinimapWindow(MinimapRangeSettings rangeSettings = null, KiboWatchlist watchlist = null)
+        : this(rangeSettings, watchlist, null)
+    {
+    }
+
+    internal MinimapWindow(MinimapRangeSettings rangeSettings, KiboWatchlist watchlist, string positionPath)
     {
         var settingsDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
             "AzurPacketParser");
         this.rangeSettings = rangeSettings ?? new MinimapRangeSettings(Path.Combine(settingsDirectory, "puzzle-minimap-ranges.txt"));
         this.watchlist = watchlist ?? new KiboWatchlist(Path.Combine(settingsDirectory, "radar-kibo-watchlist.txt"));
+        this.positionPath = positionPath ?? Path.Combine(settingsDirectory, "radar-window-position.txt");
         selectedKibos = this.watchlist.Load();
         var displayMeters = this.rangeSettings.Load();
         Text = "Radar";
@@ -196,14 +205,92 @@ internal sealed class MinimapWindow : Form
         sizeStatus(this, EventArgs.Empty);
         displayRange.ValueChanged += RangeChanged;
 
+        RestorePosition();
+        positionTimer.Tick += delegate { SavePosition(); };
+        refreshTimer.Tick += delegate { RefreshFromFeed(); };
+        ResizeEnd += delegate { SavePosition(); };
         Shown += delegate
         {
+            savedPosition = Location;
+            LocationChanged += delegate
+            {
+                if (Disposing || IsDisposed) return;
+                positionTimer.Stop();
+                if (WindowState == FormWindowState.Normal && Location != savedPosition) positionTimer.Start();
+            };
             var reader = new Thread(ReadSnapshots) { IsBackground = true };
             reader.Start();
+            refreshTimer.Start();
         };
     }
 
     protected override bool ShowWithoutActivation { get { return true; } }
+
+    protected override void OnFormClosing(FormClosingEventArgs args)
+    {
+        base.OnFormClosing(args);
+        if (!args.Cancel) SavePosition();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            positionTimer.Dispose();
+            refreshTimer.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    private void RestorePosition()
+    {
+        try
+        {
+            var coordinates = File.ReadAllText(positionPath).Split(',');
+            int x, y;
+            if (coordinates.Length != 2 ||
+                !Int32.TryParse(coordinates[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out x) ||
+                !Int32.TryParse(coordinates[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out y)) return;
+
+            var workArea = Screen.FromPoint(new Point(x, y)).WorkingArea;
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(
+                Math.Max(workArea.Left, Math.Min(x, workArea.Right - Width)),
+                Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - Height)));
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private void SavePosition()
+    {
+        positionTimer.Stop();
+        if (WindowState != FormWindowState.Normal || Location == savedPosition) return;
+
+        var position = Location;
+        var directory = Path.GetDirectoryName(positionPath);
+        var temporary = Path.Combine(directory, Path.GetRandomFileName());
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(temporary, String.Format(CultureInfo.InvariantCulture, "{0},{1}", position.X, position.Y));
+            try { File.Move(temporary, positionPath); }
+            catch (IOException)
+            {
+                if (!File.Exists(positionPath)) throw;
+                File.Replace(temporary, positionPath, null);
+            }
+            savedPosition = position;
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        finally
+        {
+            try { File.Delete(temporary); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
 
     protected override void OnPaint(PaintEventArgs args)
     {
@@ -347,7 +434,7 @@ internal sealed class MinimapWindow : Form
 
     private DataGridView CreateCoordinateGrid()
     {
-        var grid = new DataGridView
+        var grid = new CoordinateGrid
         {
             AccessibleName = LocalText.Text("World coordinates in meters"),
             Dock = DockStyle.Fill,
@@ -399,7 +486,7 @@ internal sealed class MinimapWindow : Form
 
     private void ApplySnapshot(MinimapSnapshot snapshot)
     {
-        var selection = current != null && current.MapId == snapshot.MapId ? canvas.SelectedTarget : null;
+        var sameMap = current != null && current.MapId == snapshot.MapId;
         current = snapshot;
         var targetGroups = new HashSet<uint>();
         var targets = snapshot.Targets.Concat(snapshot.KiboCandidates.Where(kibo => selectedKibos.Contains(kibo.SpeciesId)))
@@ -434,6 +521,17 @@ internal sealed class MinimapWindow : Form
         status.Text = WithSettingsStatus(text);
 
         var visibleTargets = targets.Where(IsTargetVisible).ToArray();
+        UpdateCoordinateRows(snapshot, visibleTargets, sameMap);
+        canvas.Player = snapshot.PlayerKnown ? snapshot.Player : null;
+        canvas.Targets = visibleTargets;
+        SelectMarker();
+    }
+
+    private void UpdateCoordinateRows(MinimapSnapshot snapshot, MinimapCoordinate[] visibleTargets, bool sameMap)
+    {
+        var selection = sameMap ? canvas.SelectedTarget : null;
+        var firstRow = sameMap ? coordinates.FirstDisplayedScrollingRowIndex : 0;
+        var firstMarker = firstRow >= 0 && firstRow < rows.Count ? rows[firstRow].Identity : null;
         rows.Clear();
         if (canvas.ShowPlayer && snapshot.Player != null) rows.Add(snapshot.Player);
         rows.AddRange(visibleTargets
@@ -441,21 +539,25 @@ internal sealed class MinimapWindow : Form
             .ThenBy(point => point.Label, StringComparer.Ordinal));
         rows.AddRange(snapshot.UnplacedTargets.Where(IsTargetVisible));
         if (coordinates.RowCount != rows.Count) coordinates.RowCount = rows.Count;
-        if (selection != null)
+        var selectedIndex = selection != null ? rows.FindIndex(row => row.Identity == selection) : -1;
+        if (selectedIndex < 0)
         {
-            var index = rows.FindIndex(row => row.Identity == selection);
-            if (index < 0)
-                coordinates.ClearSelection();
-            else if (!coordinates.Rows[index].Selected)
-            {
-                coordinates.CurrentCell = coordinates.Rows[index].Cells[0];
-                coordinates.Rows[index].Selected = true;
-            }
+            if (selection != null || !sameMap) coordinates.ClearSelection();
+        }
+        else if (!coordinates.Rows[selectedIndex].Selected)
+        {
+            coordinates.CurrentCell = coordinates.Rows[selectedIndex].Cells[0];
+            coordinates.Rows[selectedIndex].Selected = true;
+        }
+        // Restoring the selection can scroll the grid to the selected row.
+        if (rows.Count > 0 && coordinates.DisplayedRowCount(true) > 0)
+        {
+            var anchoredIndex = sameMap && firstMarker != null ? rows.FindIndex(row => row.Identity == firstMarker) : -1;
+            var topIndex = anchoredIndex >= 0 ? anchoredIndex : Math.Max(0, Math.Min(firstRow, rows.Count - 1));
+            if (coordinates.FirstDisplayedScrollingRowIndex != topIndex)
+                coordinates.FirstDisplayedScrollingRowIndex = topIndex;
         }
         coordinates.Invalidate();
-        canvas.Player = snapshot.PlayerKnown ? snapshot.Player : null;
-        canvas.Targets = visibleTargets;
-        SelectMarker();
     }
 
     private bool IsTargetVisible(MinimapCoordinate point)
@@ -558,7 +660,6 @@ internal sealed class MinimapWindow : Form
                         using (var payload = new MemoryStream(Encoding.UTF8.GetBytes(line)))
                             Interlocked.Exchange(ref pending,
                                 (MinimapSnapshot)serializer.ReadObject(payload));
-                        QueueRefresh();
                     }
                     catch (SerializationException)
                     {
@@ -571,27 +672,27 @@ internal sealed class MinimapWindow : Form
         finally
         {
             inputClosed = true;
-            QueueRefresh();
-        }
-    }
-
-    private void QueueRefresh()
-    {
-        if (Interlocked.CompareExchange(ref refreshQueued, 1, 0) != 0) return;
-        try { BeginInvoke((MethodInvoker)RefreshFromFeed); }
-        catch (InvalidOperationException)
-        {
-            // The user may have closed the window while the reader was still receiving.
         }
     }
 
     private void RefreshFromFeed()
     {
-        Interlocked.Exchange(ref refreshQueued, 0);
         var finished = inputClosed;
         var snapshot = Interlocked.Exchange(ref pending, null);
         if (snapshot != null) ApplySnapshot(snapshot);
-        if (finished) Close();
+        if (finished)
+        {
+            refreshTimer.Stop();
+            Close();
+        }
+    }
+
+    private sealed class CoordinateGrid : DataGridView
+    {
+        public CoordinateGrid()
+        {
+            DoubleBuffered = true;
+        }
     }
 
     private sealed class MapCanvas : Control

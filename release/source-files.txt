@@ -14,10 +14,10 @@ README.en-US.md
 README.md
 THIRD_PARTY.md
 assets/AzurPromilia_Radar_Plugin.ico
-book_history.py
 build_catalog.py
 build_kibo_catalog.py
 build_plugin.ps1
+capture_history.py
 desktop/KiboPicker.cs
 desktop/KiboWatchlist.cs
 desktop/Plugin.cs
