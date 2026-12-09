@@ -6,7 +6,7 @@
 
 ## Description
 
-Radar is a plugin for the Azur Promilia Plugin Platform. It shows nearby and distant targets on a minimap centered on your character and lists them by distance.
+Radar is a plugin for the [Azur Promilia Plugin Platform](https://github.com/AzurPromiliaPlugins/AzurPromilia_PacketParser). It shows nearby and distant targets on a minimap centered on your character and lists them by distance.
 
 ![Radar minimap with tracked wild Kibos and a list of their coordinates and distances](docs/images/radar-minimap.png)
 

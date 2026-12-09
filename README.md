@@ -6,7 +6,7 @@
 
 ## 简介
 
-雷达是《蓝色星原：旅谣》插件平台的插件。它在以角色为中心的小地图上标出已知的近处和远处目标，并按距离排列目标列表。
+雷达是[《蓝色星原：旅谣》插件平台](https://github.com/AzurPromiliaPlugins/AzurPromilia_PacketParser)的插件。它在以角色为中心的小地图上标出已知的近处和远处目标，并按距离排列目标列表。
 
 ![雷达小地图显示追踪的野生奇波，下方列表显示坐标和距离](docs/images/radar-minimap.png)
 
