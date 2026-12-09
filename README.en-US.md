@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · **English (US)**
 
+[![Total downloads](https://img.shields.io/github/downloads/AzurPromiliaPlugins/AzurPromilia_Radar_Plugin/total.svg)](https://github.com/AzurPromiliaPlugins/AzurPromilia_Radar_Plugin/releases)
+
 ## Description
 
 Radar is a plugin for the Azur Promilia Plugin Platform. It shows nearby and distant targets on a minimap centered on your character and lists them by distance.

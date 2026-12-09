@@ -1,6 +1,7 @@
 .gitattributes
 .github/workflows/windows-release.yml
 .gitignore
+CHANGELOG.zh-CN.md
 KiboTracker/desktop/MinimapRangeSettings.cs
 KiboTracker/desktop/MinimapWindow.cs
 KiboTracker/desktop/PuzzleMarkerIcons.cs

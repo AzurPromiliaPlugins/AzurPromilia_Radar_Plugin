@@ -2,6 +2,8 @@
 
 **简体中文** · [English (US)](README.en-US.md)
 
+[![总下载量](https://img.shields.io/github/downloads/AzurPromiliaPlugins/AzurPromilia_Radar_Plugin/total.svg)](https://github.com/AzurPromiliaPlugins/AzurPromilia_Radar_Plugin/releases)
+
 ## 简介
 
 雷达是《蓝色星原：旅谣》插件平台的插件。它在以角色为中心的小地图上标出已知的近处和远处目标，并按距离排列目标列表。
