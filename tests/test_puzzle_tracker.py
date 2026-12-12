@@ -296,10 +296,15 @@ class PuzzlePacketTests(unittest.TestCase):
         self.assertEqual(self.markers()["Kibo egg"]["markerId"], original)
         set_spawner(550019, 20)
         self.assertEqual(self.markers()["稀有的丰壤奇波蛋"]["markerId"], original)
+        self.assertEqual(self.markers()["稀有的丰壤奇波蛋"]["eggRarity"], "rare")
+        set_spawner(550012, 20)
+        self.assertEqual(self.markers()["闪耀的奇波蛋·火"]["eggRarity"], "higher")
         set_spawner(550030, 20)
         self.assertEqual(self.markers()["奇特的奇波蛋·火"]["markerId"], original)
+        self.assertEqual(self.markers()["奇特的奇波蛋·火"]["eggRarity"], "higher")
         set_spawner(550018, 20)
         self.assertEqual(self.markers()["普通的丰壤奇波蛋"]["markerId"], original)
+        self.assertNotIn("eggRarity", self.markers()["普通的丰壤奇波蛋"])
 
     def test_story_egg_stays_hidden_in_world_sync_and_egg_search(self):
         self.tracker = Radar(REPO / "puzzle-catalog.json")
@@ -364,6 +369,23 @@ class PuzzlePacketTests(unittest.TestCase):
         self.assertNotIn(marker_id, markers())
         self.packet(9190, {}, timestamp_ns=120_000_000_000)
         self.assertNotIn(gadoli_id, markers())
+
+    def test_plugin_loaded_during_capture_restores_world_immediately(self):
+        message = self.parser.message_class(2, 9103)()
+        body = ParseDict({"cmd": 256, "map_id": 101, "player_id": 1, "map_info": {
+            "map_id": 101, "players": [
+                {"player_id": 1, "group": {"control": HERO}, "move": [{"pos": {"x": 0}}]},
+            ],
+        }}, message).SerializeToString()
+        event = next(packet_events([Frame(RECORD, 1, 0, 2, 9103, 1, body)], self.parser))
+        log = self.catalog.with_name("packets-20261209-current.jsonl")
+        log.write_text(json.dumps(event, separators=(",", ":")) + "\n", encoding="utf-8")
+        with patch.dict(os.environ, {"AZUR_PACKET_LOG": str(log)}), \
+                patch.object(sys, "argv", ["parser"]):
+            plugin = self.load_radar_plugin()
+        self.assertEqual(plugin.model.map_id, 101)
+        self.assertEqual(plugin.model.player_id, 1)
+        self.assertIsNone(plugin._history)
 
     def test_late_reload_recovers_ecology_and_keeps_completions_during_diagnostic_buffering(self):
         self.catalog = REPO / "puzzle-catalog.json"
@@ -1202,3 +1224,6 @@ class PuzzlePacketTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 
@@ -38,8 +39,23 @@ class CaptureHistory:
         self.packet_log = options.packet_log
         self.protocol_dir = options.protocol_dir
         self.diagnostic_first = options.diagnostic_capture_dir is not None
-        self.available = self.directory is not None or self.packet_log is not None
+        configured = os.environ.get("AZUR_PACKET_LOG")
+        self.current_log = Path(configured) if configured else None
+        self.available = (self.directory is not None or self.packet_log is not None
+                          or self.current_log is not None)
         self._unmatched_sizes = {}
+
+    def latest(self):
+        """Events already written by the parser's current packet log."""
+        if self.current_log is None:
+            return []
+        try:
+            if self.current_log.stat().st_size == 0:
+                return []
+            with self.current_log.open("rb") as capture:
+                return read_events(capture)
+        except OSError:
+            return []
 
     def before(self, event):
         identity = tuple(event.get(key) for key in EVENT_ID)
@@ -106,6 +122,19 @@ def read_packet_log(capture, identity):
             continue
         row = json.loads(line)
         if is_progress_event(row):
+            events.append(row)
+    return events
+
+
+def read_events(capture):
+    events = []
+    for line in capture:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if row.get("kind") in ("packet", "untyped_packet", "packet_error",
+                               "capture_gap", "capture_error"):
             events.append(row)
     return events
 

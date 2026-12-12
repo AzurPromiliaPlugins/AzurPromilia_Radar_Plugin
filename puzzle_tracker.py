@@ -197,8 +197,11 @@ class Radar(KiboTracker):
             self._ecology_groups = history._ecology_groups
             self._ecology_egg_steps = history._ecology_egg_steps
             recovered = True
-        if (self.player is None and self._pending_map is None and history.player is not None
-                and self.map_id in (None, history.map_id) and self.player_id in (None, history.player_id)):
+        pending = self._pending_map
+        if (self.player is None and history.player is not None
+                and self.map_id in (None, history.map_id)
+                and self.player_id in (None, history.player_id)
+                and (pending is None or pending == history.map_id)):
             self.map_id = history.map_id
             self.player_id = history.player_id
             self.player = history.player
@@ -799,6 +802,11 @@ class Radar(KiboTracker):
                 names = egg_names.get(spawner, {})
                 label = names.get(self._locale) or names.get("zh-CN") or name
                 marker["markerId"] = f"egg:{key}"
+                canonical = names.get("zh-CN", "")
+                if canonical.startswith("稀有的"):
+                    marker["eggRarity"] = "rare"
+                elif canonical.startswith(("闪耀的", "奇特的")):
+                    marker["eggRarity"] = "higher"
             marker["label"] = label
             point = live.get("position") or seen_point or candidate.get("position")
             if point is None:

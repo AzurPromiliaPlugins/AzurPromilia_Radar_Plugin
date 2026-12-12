@@ -24,7 +24,18 @@ class Plugin:
         self._history_anchor = None
         self._history_updates = []
         self._history_retry_at = 0
+        self._next_view = 0
         self.refresh()
+        if self._history is not None:
+            # A plugin loaded into an already running capture must not wait for
+            # another packet to learn the current map, player, books or eggs.
+            events = self._history.latest()
+            if events:
+                for event in events:
+                    self.model.consume(event)
+                self._history = None
+                self._history_updates.clear()
+                self.refresh()
 
     def restore(self, previous):
         if self.model.STATE_VERSION == previous.model.STATE_VERSION:
@@ -38,7 +49,12 @@ class Plugin:
 
     def dispatch(self, event):
         recovered = self._recover_progress(event)
-        if self.model.consume(event) or recovered:
+        changed = self.model.consume(event)
+        now = monotonic()
+        # Even when consume reports no change, keep the window fed. This recovers
+        # from snapshots sent before the plugin window started reading its feed.
+        if changed or recovered or now >= self._next_view:
+            self._next_view = now + 0.1
             self.refresh()
 
     def _recover_progress(self, event):
@@ -59,10 +75,9 @@ class Plugin:
                 self._history_retry_at = now + 1
         if self._history_anchor is not None and is_progress_event(event):
             self._history_updates.append(event)
-            if len(self._history_updates) >= 256:
-                self._history = None
-                self._history_anchor = None
-                self._history_updates.clear()
+            if len(self._history_updates) >= 1024:
+                # Keep the newest events; the live model already has the older ones.
+                del self._history_updates[:512]
         return False
 
     def refresh(self):

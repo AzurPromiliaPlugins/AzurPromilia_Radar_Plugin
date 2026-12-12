@@ -35,6 +35,8 @@ internal sealed class MinimapWindow : Form
     private static readonly Color SpecialKiboRow = Color.FromArgb(63, 46, 33);
     private static readonly Color TrackedKiboColor = Color.FromArgb(137, 213, 246);
     private static readonly Color KiboEggColor = Color.FromArgb(161, 224, 124);
+    private static readonly Color RareEggColor = Color.FromArgb(203, 147, 255);
+    private static readonly Color HigherEggColor = Color.FromArgb(255, 215, 64);
     private static readonly Color PointOfInterestColor = Color.FromArgb(133, 187, 255);
     private static readonly Color DailyCofferColor = Color.FromArgb(198, 153, 255);
     private static readonly Color BookColor = Color.FromArgb(255, 155, 193);
@@ -186,7 +188,7 @@ internal sealed class MinimapWindow : Form
         layout.Controls.Add(canvas, 0, 3);
         coordinates = CreateCoordinateGrid();
         coordinates.CellValueNeeded += ReadCoordinateCell;
-        coordinates.CellFormatting += HighlightSpecialKibo;
+        coordinates.CellFormatting += HighlightDetection;
         coordinates.CellToolTipTextNeeded += delegate(object sender, DataGridViewCellToolTipTextNeededEventArgs args)
         {
             if (args.ColumnIndex == 0 && args.RowIndex >= 0 && args.RowIndex < rows.Count)
@@ -580,12 +582,23 @@ internal sealed class MinimapWindow : Form
         return text;
     }
 
-    private void HighlightSpecialKibo(object sender, DataGridViewCellFormattingEventArgs args)
+    private void HighlightDetection(object sender, DataGridViewCellFormattingEventArgs args)
     {
-        if (args.RowIndex < 0 || args.RowIndex >= rows.Count || rows[args.RowIndex].Category != "special_kibo") return;
-        args.CellStyle.BackColor = SpecialKiboRow;
-        args.CellStyle.ForeColor = KiboColor;
-        args.CellStyle.SelectionForeColor = KiboColor;
+        if (args.RowIndex < 0 || args.RowIndex >= rows.Count) return;
+        var row = rows[args.RowIndex];
+        Color color;
+        if (row.Category == "special_kibo")
+        {
+            args.CellStyle.BackColor = SpecialKiboRow;
+            color = KiboColor;
+        }
+        else if (row.Category == "kibo_egg" && row.EggRarity == "rare")
+            color = RareEggColor;
+        else if (row.Category == "kibo_egg" && row.EggRarity == "higher")
+            color = HigherEggColor;
+        else return;
+        args.CellStyle.ForeColor = color;
+        args.CellStyle.SelectionForeColor = color;
     }
 
     private void ReadCoordinateCell(object sender, DataGridViewCellValueEventArgs args)
@@ -898,6 +911,7 @@ internal sealed class MinimapCoordinate
     [DataMember(Name = "speciesId")] public uint SpeciesId { get; set; }
     [DataMember(Name = "groupLocation")] public bool GroupLocation { get; set; }
     [DataMember(Name = "category")] public string Category { get; set; }
+    [DataMember(Name = "eggRarity")] public string EggRarity { get; set; }
     [DataMember(Name = "completionObject")] public uint? CompletionObject { get; set; }
     [DataMember(Name = "x")] public double? X { get; set; }
     [DataMember(Name = "y")] public double? Y { get; set; }
