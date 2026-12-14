@@ -35,7 +35,7 @@ internal sealed class MinimapWindow : Form
     private static readonly Color SpecialKiboRow = Color.FromArgb(63, 46, 33);
     private static readonly Color TrackedKiboColor = Color.FromArgb(137, 213, 246);
     private static readonly Color KiboEggColor = Color.FromArgb(161, 224, 124);
-    private static readonly Color RareEggColor = Color.FromArgb(203, 147, 255);
+    private static readonly Color RareColor = Color.FromArgb(203, 147, 255);
     private static readonly Color HigherEggColor = Color.FromArgb(255, 215, 64);
     private static readonly Color PointOfInterestColor = Color.FromArgb(133, 187, 255);
     private static readonly Color DailyCofferColor = Color.FromArgb(198, 153, 255);
@@ -67,6 +67,8 @@ internal sealed class MinimapWindow : Form
     private bool showDailyCoffers = true;
     private bool showBooks = true;
     private bool rangeSettingsSaved = true;
+    private int listHeight = 164;
+    private int savedListHeight = 164;
     private bool watchlistSaved = true;
     private volatile bool inputClosed;
 
@@ -101,13 +103,12 @@ internal sealed class MinimapWindow : Form
 
         var layout = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, Padding = new Padding(8)
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(8)
         };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 164F));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         Controls.Add(layout);
 
@@ -182,10 +183,9 @@ internal sealed class MinimapWindow : Form
 
         canvas = new MapCanvas()
         {
-            Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8), DisplayMeters = displayMeters
+            Dock = DockStyle.Fill, DisplayMeters = displayMeters
         };
         layout.Controls.Add(CreateLegend(), 0, 2);
-        layout.Controls.Add(canvas, 0, 3);
         coordinates = CreateCoordinateGrid();
         coordinates.CellValueNeeded += ReadCoordinateCell;
         coordinates.CellFormatting += HighlightDetection;
@@ -195,9 +195,24 @@ internal sealed class MinimapWindow : Form
                 args.ToolTipText = MarkerLabel(rows[args.RowIndex]);
         };
         coordinates.SelectionChanged += delegate { SelectMarker(); };
-        layout.Controls.Add(coordinates, 0, 4);
+        var split = new DetectionSplit
+        {
+            Orientation = Orientation.Horizontal, Dock = DockStyle.Fill, Margin = Padding.Empty,
+            Size = new Size(500, 460), SplitterWidth = 10, SplitterDistance = 286,
+            Panel1MinSize = 140, Panel2MinSize = 70, FixedPanel = FixedPanel.Panel2
+        };
+        split.Panel1.Controls.Add(canvas);
+        split.Panel2.Controls.Add(coordinates);
+        split.Paint += delegate(object sender, PaintEventArgs args)
+        {
+            var bar = split.SplitterRectangle;
+            using (var grip = new Pen(Muted, 2F))
+                args.Graphics.DrawLine(grip, bar.Width / 2 - 22, bar.Top + bar.Height / 2,
+                    bar.Width / 2 + 22, bar.Top + bar.Height / 2);
+        };
+        layout.Controls.Add(split, 0, 3);
         status = new Label { Text = LocalText.Text("Waiting for parser feed"), AutoSize = true, ForeColor = Muted };
-        layout.Controls.Add(status, 0, 5);
+        layout.Controls.Add(status, 0, 4);
         EventHandler sizeStatus = delegate
         {
             status.MaximumSize = new Size(Math.Max(1, ClientSize.Width - Padding.Horizontal -
@@ -208,6 +223,18 @@ internal sealed class MinimapWindow : Form
         displayRange.ValueChanged += RangeChanged;
 
         RestorePosition();
+        Load += delegate
+        {
+            split.SetListHeight(listHeight);
+            split.SplitterMoved += delegate
+            {
+                if (Disposing || IsDisposed || split.AdjustingLayout) return;
+                listHeight = split.Panel2.Height;
+                split.PreferredListHeight = listHeight;
+                positionTimer.Stop();
+                positionTimer.Start();
+            };
+        };
         positionTimer.Tick += delegate { SavePosition(); };
         refreshTimer.Tick += delegate { RefreshFromFeed(); };
         ResizeEnd += delegate { SavePosition(); };
@@ -227,6 +254,30 @@ internal sealed class MinimapWindow : Form
     }
 
     protected override bool ShowWithoutActivation { get { return true; } }
+
+    private sealed class DetectionSplit : SplitContainer
+    {
+        public bool AdjustingLayout { get; private set; }
+        public int PreferredListHeight { get; set; }
+
+        public void SetListHeight(int height)
+        {
+            PreferredListHeight = height;
+            SplitterDistance = Math.Max(Panel1MinSize, ClientSize.Height - SplitterWidth - height);
+        }
+
+        protected override void OnResize(EventArgs args)
+        {
+            // Temporary space constraints must not overwrite the user's divider position.
+            AdjustingLayout = true;
+            try
+            {
+                base.OnResize(args);
+                if (PreferredListHeight > 0) SetListHeight(PreferredListHeight);
+            }
+            finally { AdjustingLayout = false; }
+        }
+    }
 
     protected override void OnFormClosing(FormClosingEventArgs args)
     {
@@ -250,10 +301,14 @@ internal sealed class MinimapWindow : Form
         {
             var coordinates = File.ReadAllText(positionPath).Split(',');
             int x, y;
-            if (coordinates.Length != 2 ||
+            if (coordinates.Length < 2 ||
                 !Int32.TryParse(coordinates[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out x) ||
                 !Int32.TryParse(coordinates[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out y)) return;
 
+            int height;
+            if (coordinates.Length == 3 &&
+                Int32.TryParse(coordinates[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out height) &&
+                height >= 70) savedListHeight = listHeight = height;
             var workArea = Screen.FromPoint(new Point(x, y)).WorkingArea;
             StartPosition = FormStartPosition.Manual;
             Location = new Point(
@@ -267,7 +322,7 @@ internal sealed class MinimapWindow : Form
     private void SavePosition()
     {
         positionTimer.Stop();
-        if (WindowState != FormWindowState.Normal || Location == savedPosition) return;
+        if (WindowState != FormWindowState.Normal || (Location == savedPosition && listHeight == savedListHeight)) return;
 
         var position = Location;
         var directory = Path.GetDirectoryName(positionPath);
@@ -275,7 +330,7 @@ internal sealed class MinimapWindow : Form
         try
         {
             Directory.CreateDirectory(directory);
-            File.WriteAllText(temporary, String.Format(CultureInfo.InvariantCulture, "{0},{1}", position.X, position.Y));
+            File.WriteAllText(temporary, String.Format(CultureInfo.InvariantCulture, "{0},{1},{2}", position.X, position.Y, listHeight));
             try { File.Move(temporary, positionPath); }
             catch (IOException)
             {
@@ -283,6 +338,7 @@ internal sealed class MinimapWindow : Form
                 File.Replace(temporary, positionPath, null);
             }
             savedPosition = position;
+            savedListHeight = listHeight;
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
@@ -590,10 +646,10 @@ internal sealed class MinimapWindow : Form
         if (row.Category == "special_kibo")
         {
             args.CellStyle.BackColor = SpecialKiboRow;
-            color = KiboColor;
+            color = row.NormalRareKibo ? RareColor : KiboColor;
         }
         else if (row.Category == "kibo_egg" && row.EggRarity == "rare")
-            color = RareEggColor;
+            color = RareColor;
         else if (row.Category == "kibo_egg" && row.EggRarity == "higher")
             color = HigherEggColor;
         else return;
@@ -912,6 +968,7 @@ internal sealed class MinimapCoordinate
     [DataMember(Name = "groupLocation")] public bool GroupLocation { get; set; }
     [DataMember(Name = "category")] public string Category { get; set; }
     [DataMember(Name = "eggRarity")] public string EggRarity { get; set; }
+    [DataMember(Name = "normalRareKibo")] public bool NormalRareKibo { get; set; }
     [DataMember(Name = "completionObject")] public uint? CompletionObject { get; set; }
     [DataMember(Name = "x")] public double? X { get; set; }
     [DataMember(Name = "y")] public double? Y { get; set; }

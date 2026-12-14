@@ -30,6 +30,7 @@ PUZZLE_ROUTES = {(2, code) for code in (9133, 9139, 9170, 11075)} | DYNAMIC_SYNC
     PLAYABLE_SYNC, BOOK_TASK_SYNC, BOOK_COLLECTION_SYNC, BOOK_READ, ECOLOGY_SYNC,
 }
 TRACKED_ROUTES = PACKET_IDS | PUZZLE_ROUTES
+RARE_KIBOS = {500220, 500313}  # 星云伊欧, 绒心布里尼
 KIBO_TRAITS = {
     1: ("Alternate color",),
     2: ("Shiny",),
@@ -430,6 +431,10 @@ class Radar(KiboTracker):
             else:
                 # A fixed template describes the species. The server's active index proves the slot is present.
                 pet = fixed_pets.get(index)
+                if not fixed_group and (encounter := state.get("random_encounter")):
+                    selected = self._species.random_species(encounter[0], index)
+                    if selected in RARE_KIBOS:
+                        pet = selected
                 if enemy and reported_pet != pet:
                     continue
             if pet:
@@ -668,7 +673,7 @@ class Radar(KiboTracker):
             label += " (" + ", ".join(self._text(value) for value in traits) + ")"
         return {"label": label, "category": "special_kibo", "markerId": self._kibo_marker_id(key)}
 
-    def _regular_kibos(self):
+    def _regular_kibos(self, targets):
         special_keys = self._group_kibos.keys() | self._kibos | {
             key for map_id, key in self._marks if map_id == self.map_id
         }
@@ -711,7 +716,15 @@ class Radar(KiboTracker):
                 marker = coordinate(self._species.names[pet], point)
                 candidates.append(dict(marker, category="tracked_kibo", markerId=f"kibo:group:{obj_id}:{pet}",
                                        speciesId=pet, groupLocation=True))
-        return candidates, [{"speciesId": pet, "count": count} for pet, count in counts.items()]
+        tracked = []
+        for marker in candidates:
+            if marker["speciesId"] in RARE_KIBOS:
+                marker.update(category="special_kibo", normalRareKibo=True)
+                targets.append(marker)
+            else:
+                tracked.append(marker)
+        return tracked, [{"speciesId": pet, "count": count} for pet, count in counts.items()
+                         if pet not in RARE_KIBOS]
 
     def snapshot(self, status):
         snapshot = super().snapshot(self._text(status), self._text)
@@ -719,7 +732,7 @@ class Radar(KiboTracker):
         if self._pending_map is not None or self.map_id is None:
             snapshot.update(targets=[], unplacedTargets=[])
             return snapshot
-        snapshot["kiboCandidates"], snapshot["kiboCounts"] = self._regular_kibos()
+        snapshot["kiboCandidates"], snapshot["kiboCounts"] = self._regular_kibos(snapshot["targets"])
         egg_names = load_catalog(self._catalog_path)[2]
         catalog = self._catalog.get(self.map_id, {})
         appearances = {key: (point, category) for key, point, category in self._puzzle_agents.values()}

@@ -700,6 +700,35 @@ class PuzzlePacketTests(unittest.TestCase):
                                    "kibo:object:913:0": "幻蝶 (异色)"})
         self.assertEqual([row["markerId"] for row in snap["kiboCandidates"]], ["kibo:object:911:0"])
 
+    def test_rare_species_are_automatic_and_special_traits_take_precedence(self):
+        for map_id, obj_id, group_id, name in (
+            (100, 200940, 3230, "星云伊欧"), (101, 200281, 3231, "绒心布里尼")
+        ):
+            self.tracker = self.load_radar_plugin().model
+            self.enter(map_id=map_id)
+            for trait in (None, 1, 2, 3, 4, 5):
+                group = {"world_indexes": [0]}
+                if trait:
+                    group.update(special_type=trait, special_index=0)
+                obj = {"obj_id": obj_id, "active": True, "pos": {"x": 1200},
+                       "expand_data": {"battle_group": group}}
+                self.packet(9103, {"map_id": map_id, "map_info": {"objs": [obj]}})
+                snap = self.tracker.snapshot("Replay")
+                marker, = [row for row in snap["targets"] if row["category"] == "special_kibo"]
+                self.assertEqual(marker["label"].split(" (")[0], name)
+                self.assertEqual(" (" in marker["label"], bool(trait))
+                self.assertEqual(marker.get("normalRareKibo", False), not trait)
+                self.assertFalse(snap["kiboCandidates"])
+                self.assertFalse(snap["kiboCounts"])
+            random = {"obj_id": 234, "active": True, "pos": {"x": 2500},
+                      "expand_data": {"random_battle_group": {"world_indexes": [0],
+                          "random_groups": [{"type": 0, "group_id": group_id}]}}}
+            self.packet(9103, {"map_id": map_id, "map_info": {"del_objs": [obj_id], "objs": [random]}})
+            marker, = [row for row in self.tracker.snapshot("Replay")["targets"]
+                       if row["category"] == "special_kibo"]
+            self.assertEqual(marker["label"], name)
+            self.assertTrue(marker["normalRareKibo"])
+
     def test_tracked_kibo_uses_a_fixed_roster_before_appearance_and_refines_its_position(self):
         self.tracker = self.load_radar_plugin().model
         obj_id = 4500038
