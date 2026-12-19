@@ -427,6 +427,47 @@ class PuzzlePacketTests(unittest.TestCase):
         self.assertEqual([row["markerId"] for row in targets if row.get("markerId", "").startswith("ecology-egg:")],
                          ["ecology-egg:100002"])
 
+    def test_dynamic_chest_monster_name_before_appearance(self):
+        self.tracker = self.load_radar_plugin().model
+        group = {"monsters": [{}], "world_indexes": [0]}
+        dynamic = {"spawner_id": 50022, "expand_id": 3861, "source_type": "DOST_WORLD_REFRESH"}
+        obj = {"obj_id": 10000560, "active": True, "time": 100, "pos": {"x": -41858},
+               "expand_data": {"battle_group": group, "dynamic_obj": dynamic}}
+        self.enter(obj, map_id=100)
+        snap = self.tracker.snapshot("Replay")
+        marker, = [row for row in snap["targets"] if row["category"] == "daily_coffer"]
+        self.assertFalse(snap["kiboCandidates"])
+        self.assertIn({"speciesId": 500602, "count": 1}, snap["kiboCounts"])
+        self.assertEqual(marker["label"], "宝箱怪")
+        group.update(special_type=2, special_index=0)
+        for time, expected in [(100, "宝箱怪 (Shiny)"), (100, "宝箱怪 (Shiny)"),
+                               (200, "Kibo 10000560:0 (Shiny)")]:
+            self.packet(9103, {"map_id": 100, "map_info": {"objs": [dict(obj, time=time)]}})
+            snap = self.tracker.snapshot("Replay")
+            self.assertFalse(snap["kiboCandidates"])
+            marker, = [row for row in snap["targets"] if row["category"] == "special_kibo"]
+            self.assertEqual(marker["label"], expected)
+            self.assertEqual(bool(marker.get("alsoDailyCoffer")), expected.startswith("宝箱怪"))
+            self.assertFalse(any(row["category"] == "daily_coffer" for row in snap["targets"]))
+            obj["expand_data"].pop("dynamic_obj", None)
+
+    def test_daily_chest_monster_dynamic_sync_and_removal(self):
+        self.tracker = self.load_radar_plugin().model
+        self.enter(map_id=101)
+        obj = {"obj_id": 10000560, "active": True, "pos": {"x": 1500}, "expand_data": {
+            "battle_group": {"world_indexes": [0], "monsters": [{}]},
+            "dynamic_obj": {"spawner_id": 50022, "expand_id": 3863, "source_type": "DOST_WORLD_REFRESH"}}}
+        def categories():
+            return [row["category"] for row in self.tracker.snapshot("Replay")["targets"]
+                    if row["label"] == "宝箱怪"]
+
+        self.packet(9200, {"map_id": 101, "objs": [obj]})
+        self.assertEqual(categories(), ["daily_coffer"])
+        self.packet(9103, {"map_id": 101, "map_info": {"objs": [obj]}})
+        self.assertEqual(categories(), ["daily_coffer"])
+        self.packet(9200, {"map_id": 101, "objs": [{"obj_id": 10000560, "active": False, "complete": True}]})
+        self.assertFalse(categories())
+
     def test_special_kibo_name_uses_the_selected_random_group_before_appearance(self):
         self.tracker = Radar(REPO / "puzzle-catalog.json", REPO / "encounter-locations.json",
                              kibo_catalog=(REPO / "kibo-catalog.json").read_bytes())
@@ -699,6 +740,32 @@ class PuzzlePacketTests(unittest.TestCase):
                                    "kibo:object:912:0": "幻蝶 (星彩, 闪光)",
                                    "kibo:object:913:0": "幻蝶 (异色)"})
         self.assertEqual([row["markerId"] for row in snap["kiboCandidates"]], ["kibo:object:911:0"])
+
+    def test_relocated_rare_kibo_ignores_template_position_but_accepts_live_movement(self):
+        for trait in (0, 2):
+            self.tracker = self.load_radar_plugin().model
+            group = {"world_indexes": [0], "monsters": [{}], "special_type": trait}
+            self.enter({"obj_id": 200281, "active": True, "expand_data": {"battle_group": group},
+                        "pos": {"x": -6595, "y": 25231, "z": 24750}}, map_id=101)
+
+            def location():
+                marker, = [row for row in self.tracker.snapshot("Replay")["targets"]
+                           if row["label"].startswith("绒心布里尼")]
+                return marker["x"], marker["y"], marker["z"]
+
+            spawn = (-6595, 25231, 24750)
+            self.assertEqual(location(), spawn)
+            for point in ((37207, 23318, 59388), (-6500, 25231, 24800)):
+                battle = {"unit_id": "3001", "mon_base_data": {"enemy_pack": 310385},
+                          "fobj_base_data": {"hp": 120, "move_info": {"pos": dict(zip("xyz", point))}}}
+                self.packet(11064, {"obj": [{"agent_uid": "80", "obj": {
+                    "obj_type": "FO_Monster", "obj_id": 200281,
+                    "obj_data": [{"obj_index": 0, "cli_battle_data": battle}],
+                }}]})
+                self.assertEqual(location(), spawn if point[0] == 37207 else point)
+            self.packet(10714, {"success": True, "tar_id": "3001"})
+            self.assertFalse(any(row["label"].startswith("绒心布里尼")
+                                 for row in self.tracker.snapshot("Replay")["targets"]))
 
     def test_rare_species_are_automatic_and_special_traits_take_precedence(self):
         for map_id, obj_id, group_id, name in (

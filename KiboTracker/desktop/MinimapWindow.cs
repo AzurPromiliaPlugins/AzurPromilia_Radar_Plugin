@@ -552,7 +552,7 @@ internal sealed class MinimapWindow : Form
             .ToArray();
         var reported = targets.Concat(snapshot.UnplacedTargets);
         var pointsOfInterest = reported.Count(target => target.IsPointOfInterest);
-        var dailyCoffers = reported.Count(target => target.Category == "daily_coffer");
+        var dailyCoffers = reported.Count(target => target.Category == "daily_coffer" || target.AlsoDailyCoffer);
         var specialKibos = reported.Count(target => target.Category == "special_kibo");
         var kiboEggs = reported.Count(target => target.Category == "kibo_egg");
         var books = reported.Count(target => target.Category == "book");
@@ -578,7 +578,7 @@ internal sealed class MinimapWindow : Form
             text += "  ·  " + LocalText.Format("{0} awaiting confirmation", awaitingConfirmation);
         status.Text = WithSettingsStatus(text);
 
-        var visibleTargets = targets.Where(IsTargetVisible).ToArray();
+        var visibleTargets = targets.Select(VisibleMarker).Where(point => point != null).ToArray();
         UpdateCoordinateRows(snapshot, visibleTargets, sameMap);
         canvas.Player = snapshot.PlayerKnown ? snapshot.Player : null;
         canvas.Targets = visibleTargets;
@@ -595,7 +595,7 @@ internal sealed class MinimapWindow : Form
         rows.AddRange(visibleTargets
             .OrderBy(point => DistanceMeters(snapshot.Player, point) ?? Double.PositiveInfinity)
             .ThenBy(point => point.Label, StringComparer.Ordinal));
-        rows.AddRange(snapshot.UnplacedTargets.Where(IsTargetVisible));
+        rows.AddRange(snapshot.UnplacedTargets.Select(VisibleMarker).Where(point => point != null));
         if (coordinates.RowCount != rows.Count) coordinates.RowCount = rows.Count;
         var selectedIndex = selection != null ? rows.FindIndex(row => row.Identity == selection) : -1;
         if (selectedIndex < 0)
@@ -616,6 +616,15 @@ internal sealed class MinimapWindow : Form
                 coordinates.FirstDisplayedScrollingRowIndex = topIndex;
         }
         coordinates.Invalidate();
+    }
+
+    private MinimapCoordinate VisibleMarker(MinimapCoordinate point)
+    {
+        if (IsTargetVisible(point)) return point;
+        if (point.AlsoDailyCoffer && showDailyCoffers) return point.WithCategory("daily_coffer");
+        if (point.Category == "daily_coffer" && showTrackedKibos && selectedKibos.Contains(point.SpeciesId))
+            return point.WithCategory("tracked_kibo");
+        return null;
     }
 
     private bool IsTargetVisible(MinimapCoordinate point)
@@ -969,6 +978,7 @@ internal sealed class MinimapCoordinate
     [DataMember(Name = "category")] public string Category { get; set; }
     [DataMember(Name = "eggRarity")] public string EggRarity { get; set; }
     [DataMember(Name = "normalRareKibo")] public bool NormalRareKibo { get; set; }
+    [DataMember(Name = "alsoDailyCoffer")] public bool AlsoDailyCoffer { get; set; }
     [DataMember(Name = "completionObject")] public uint? CompletionObject { get; set; }
     [DataMember(Name = "x")] public double? X { get; set; }
     [DataMember(Name = "y")] public double? Y { get; set; }
@@ -980,6 +990,12 @@ internal sealed class MinimapCoordinate
     [DataMember(Name = "isChallenge")] public bool IsChallenge { get; set; }
 
     public string Identity { get { return MarkerId ?? Label; } }
+    public MinimapCoordinate WithCategory(string category)
+    {
+        var copy = (MinimapCoordinate)MemberwiseClone();
+        copy.Category = category;
+        return copy;
+    }
     public bool ShowUnverifiedStyle { get { return Unverified && !IsChallenge && !RegularMarkerCategories.Contains(Category); } }
     public bool IsPointOfInterest
     {

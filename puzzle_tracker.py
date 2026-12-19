@@ -31,6 +31,8 @@ PUZZLE_ROUTES = {(2, code) for code in (9133, 9139, 9170, 11075)} | DYNAMIC_SYNC
 }
 TRACKED_ROUTES = PACKET_IDS | PUZZLE_ROUTES
 RARE_KIBOS = {500220, 500313}  # 星云伊欧, 绒心布里尼
+CHEST_MONSTER = 500602  # 宝箱怪
+CHEST_MONSTER_SPAWNER = 50022
 KIBO_TRAITS = {
     1: ("Alternate color",),
     2: ("Shiny",),
@@ -157,10 +159,23 @@ class Radar(KiboTracker):
             return point
         return self._encounter_locations.get(self.map_id, {}).get(obj_id)
 
+    def _unit_position(self, key):
+        point = super()._unit_position(key)
+        if point is None or key[0] != "object":
+            return point
+        # A relocated encounter can still send its template position in 11064.
+        # Packet coordinates are rounded to whole centimetres.
+        spawn = self._object_state.get(key[1], {}).get("position")
+        template = self._encounter_locations.get(self.map_id, {}).get(key[1])
+        if (spawn is not None and template is not None
+                and all(abs(a - b) <= 1 for a, b in zip(point, template))):
+            return spawn
+        return point
+
     def _remember_encounters(self):
         fixed_groups = self._encounter_locations.get(self.map_id, {})
         self._encounters_by_map[self.map_id] = {
-            key: (self._positions_by_unit.get(self._units_by_key.get(key))
+            key: (self._unit_position(key)
                   or self._last_seen_kibos.get(key) or self._marks.get((self.map_id, key))
                   or point or self._group_anchor(key[1]))
             for key, point in self._group_kibos.items()
@@ -343,8 +358,17 @@ class Radar(KiboTracker):
         if route in DYNAMIC_SYNC:
             if as_int(fields.get("map_id")) != self.map_id:
                 return False
+            mimics = []
             for obj in fields.get("objs", ()):
-                self._read_object(obj)
+                dynamic = obj.get("expand_data", {}).get("dynamic_obj", {})
+                if (dynamic.get("spawner_id") == CHEST_MONSTER_SPAWNER
+                        or self._object_state.get(obj.get("obj_id"), {}).get("dynamic_battle_group")):
+                    mimics.append(obj)
+                else:
+                    self._read_object(obj)
+            if mimics:
+                # Dynamic sync can precede the world roster. Use the same slot and retirement rules.
+                self._world({"objs": mimics}, {})
         elif message_type == "SCWorldMapObjInteract":
             for interaction in fields.get("objs", ()):
                 self._read_object(interaction.get("obj", {}))
@@ -396,6 +420,7 @@ class Radar(KiboTracker):
                 state = self._object_state.setdefault(key, {})
                 state["active"] = False
                 state.pop("random_encounter", None)
+                state.pop("dynamic_battle_group", None)
                 self._ordinary_rosters.pop(key, None)
         if (self.map_id == HOME_MAP_ID and notification.get("cmd") == 256 and self.player_id
                 and as_int(notification.get("player_id")) == self.player_id
@@ -431,7 +456,9 @@ class Radar(KiboTracker):
             else:
                 # A fixed template describes the species. The server's active index proves the slot is present.
                 pet = fixed_pets.get(index)
-                if not fixed_group and (encounter := state.get("random_encounter")):
+                if fixed_group and (encounter := state.get("dynamic_battle_group")):
+                    pet = self._species.random_species(encounter[0], index)
+                elif not fixed_group and (encounter := state.get("random_encounter")):
                     selected = self._species.random_species(encounter[0], index)
                     if selected in RARE_KIBOS:
                         pet = selected
@@ -541,6 +568,16 @@ class Radar(KiboTracker):
         expanded = obj.get("expand_data", {})
         dynamic = expanded.get("dynamic_obj", {})
         selected = expanded.get("random_battle_group", {}).get("random_groups")
+        # World-refresh monsters use battle_group even when the roster is
+        # selected dynamically. expand_id identifies it before monster IDs arrive.
+        if obj.get("active") is False or obj.get("complete") is True or "random_battle_group" in expanded:
+            state.pop("dynamic_battle_group", None)
+        elif "spawner_id" in dynamic or "expand_id" in dynamic:
+            state.pop("dynamic_battle_group", None)
+            if dynamic.get("spawner_id") == CHEST_MONSTER_SPAWNER and dynamic.get("expand_id"):
+                state["dynamic_battle_group"] = dynamic["expand_id"], obj.get("time")
+        elif (previous := state.get("dynamic_battle_group")) and "time" in obj and obj["time"] != previous[1]:
+            state.pop("dynamic_battle_group", None)
         if obj.get("active") is False or obj.get("complete") is True:
             state.pop("random_encounter", None)
         elif selected is not None:
@@ -654,6 +691,9 @@ class Radar(KiboTracker):
         pet = live_pet or self._species.species(enemy, None) or mark_pet
         if not pet and not enemy and fixed:
             pet = self._species.fixed_species(self.map_id, key[1], key[2])
+            encounter = self._object_state.get(key[1], {}).get("dynamic_battle_group")
+            if not pet and encounter:
+                pet = self._species.random_species(encounter[0], key[2])
         elif not pet and not enemy and group_type is not None and key[0] == "object":
             encounter = self._object_state.get(key[1], {}).get("random_encounter")
             if encounter:
@@ -671,7 +711,10 @@ class Radar(KiboTracker):
         traits = KIBO_TRAITS.get(trait)
         if traits:
             label += " (" + ", ".join(self._text(value) for value in traits) + ")"
-        return {"label": label, "category": "special_kibo", "markerId": self._kibo_marker_id(key)}
+        marker = {"label": label, "category": "special_kibo", "markerId": self._kibo_marker_id(key)}
+        if pet == CHEST_MONSTER:
+            marker["alsoDailyCoffer"] = True
+        return marker
 
     def _regular_kibos(self, targets):
         special_keys = self._group_kibos.keys() | self._kibos | {
@@ -690,7 +733,7 @@ class Radar(KiboTracker):
             if not wild or pet not in self._species.names:
                 continue
             counts[pet] += 1
-            point = self._positions_by_unit.get(unit)
+            point = self._unit_position(key)
             if point is None:
                 continue
             if key[0] == "object":
@@ -718,7 +761,10 @@ class Radar(KiboTracker):
                                        speciesId=pet, groupLocation=True))
         tracked = []
         for marker in candidates:
-            if marker["speciesId"] in RARE_KIBOS:
+            if marker["speciesId"] == CHEST_MONSTER:
+                marker["category"] = "daily_coffer"
+                targets.append(marker)
+            elif marker["speciesId"] in RARE_KIBOS:
                 marker.update(category="special_kibo", normalRareKibo=True)
                 targets.append(marker)
             else:

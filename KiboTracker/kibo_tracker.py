@@ -188,8 +188,7 @@ class KiboTracker:
                 marker_id = f"{identifier}:{index}"
             label = translate("Kibo {0}").format(marker_id)
             marker = self._special_marker(key, label)
-            unit = self._units_by_key.get(key)
-            point = self._positions_by_unit.get(unit)
+            point = self._unit_position(key)
             last_seen = point is None and key in self._last_seen_kibos
             if point is None:
                 point = self._last_seen_kibos.get(key, mark)
@@ -217,6 +216,9 @@ class KiboTracker:
 
     def _special_marker(self, key, label):
         return {"label": label}
+
+    def _unit_position(self, key):
+        return self._positions_by_unit.get(self._units_by_key.get(key))
 
     def _group_anchor(self, obj_id):
         return None
@@ -703,7 +705,7 @@ class KiboTracker:
             self._retired_units.add(target)
         if key is not None and self._units_by_key.get(key) == target:
             if not retired and key in self._group_kibos:
-                point = self._positions_by_unit.get(target)
+                point = self._unit_position(key)
                 if point is not None:
                     self._last_seen_kibos[key] = point
             self._remove_key(key, retired=retired)
