@@ -62,6 +62,7 @@ class KiboTracker:
     def _reset_world(self, map_id):
         self.map_id = map_id
         self._pending_map = None
+        self._departed_map = None
         self._special_search_pending = False
         self._search_invalidated = set()
         self._entered = False
@@ -303,7 +304,9 @@ class KiboTracker:
         marks = {item: mark for item, mark in self._marks.items()
                  if item[0] == map_id and map_id != self.map_id}
         details = {item: self._mark_kibo_details[item] for item in marks if item in self._mark_kibo_details}
+        departed = self.map_id if map_id != self.map_id else self._departed_map
         self._reset_world(map_id)
+        self._departed_map = departed
         self._marks = marks
         self._mark_kibo_details.update(details)
 
@@ -423,6 +426,11 @@ class KiboTracker:
                 if self._pending_map is not None:
                     if map_id != self._pending_map:
                         return False
+                elif map_id == self._departed_map:
+                    # A queued move from the old map can have a newer timestamp
+                    # than the destination's entry snapshot. Wait for local movement
+                    # on the destination or an explicit return transfer.
+                    return False
                 elif hero is None or not self._is_newer_player_move(by_unit[hero]):
                     return False
                 # A transfer can assign another UUID before a world snapshot arrives.
@@ -433,6 +441,8 @@ class KiboTracker:
 
         previous_player = self.player
         if outbound:
+            if hero is not None or self.control in by_unit:
+                self._departed_map = None
             if map_id == self._pending_map:
                 self._pending_map = None
             self._update_outbound_control(by_unit, hero)

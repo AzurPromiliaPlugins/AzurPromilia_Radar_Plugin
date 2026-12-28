@@ -117,7 +117,7 @@ def load_catalog(path):
 
 
 class Radar(KiboTracker):
-    STATE_VERSION = 3
+    STATE_VERSION = 5
     TRACK_PEERS = False
     PACKET_ROUTES = frozenset(TRACKED_ROUTES)
 
@@ -133,7 +133,6 @@ class Radar(KiboTracker):
         self._playable_full_sync = False
         self._completed_by_map = {}
         self._encounters_by_map = {}
-        self._encounter_kibo_details = {}
         self._encounter_worlds = {}
         self._read_books = set()
         self._book_task_states = {}
@@ -174,22 +173,35 @@ class Radar(KiboTracker):
 
     def _remember_encounters(self):
         fixed_groups = self._encounter_locations.get(self.map_id, {})
-        self._encounters_by_map[self.map_id] = {
-            key: (self._unit_position(key)
+        special = {
+            key: ((self._unit_position(key)
                   or self._last_seen_kibos.get(key) or self._marks.get((self.map_id, key))
-                  or point or self._group_anchor(key[1]))
+                  or point or self._group_anchor(key[1])), self._kibo_details(key))
             for key, point in self._group_kibos.items()
             if key[0] == "object" and key[1] in fixed_groups and key not in self._retired_keys
         }
-        self._encounter_kibo_details[self.map_id] = {
-            key: self._kibo_details(key) for key in self._encounters_by_map[self.map_id]
-        }
+        rare = {}
+        for obj_id, roster in self._ordinary_rosters.items():
+            for index, pet in roster.items():
+                key = ("object", obj_id, index)
+                if pet in RARE_KIBOS and key not in self._retired_keys and key not in special:
+                    state = self._object_state.get(obj_id, {})
+                    rare[obj_id, index] = pet, self._group_anchor(obj_id), state.get("next_time")
+        self._encounters_by_map[self.map_id, self._active_world] = special, rare
 
     def _restore_encounters(self):
-        for key, point in self._encounters_by_map.get(self.map_id, {}).items():
+        self._active_world = self._encounter_worlds.get(self.map_id)
+        special, rare = self._encounters_by_map.get((self.map_id, self._active_world), ({}, {}))
+        self._restored_kibo_details = {}
+        for key, (point, details) in special.items():
             self._group_kibos[key] = None
             self._last_seen_kibos[key] = point
-        self._restored_kibo_details = self._encounter_kibo_details.get(self.map_id, {})
+            self._restored_kibo_details[key] = details
+        for (obj_id, index), (pet, point, expiry) in rare.items():
+            if expiry and expiry <= self._capture_second:
+                continue
+            self._ordinary_rosters.setdefault(obj_id, {})[index] = pet
+            self._object_state.setdefault(obj_id, {}).update(position=point, next_time=expiry, active=True)
 
     def restore_capture_progress(self, events):
         history = Radar(self._catalog_path)
@@ -225,6 +237,7 @@ class Radar(KiboTracker):
             self._control_confirmed = history._control_confirmed
             self._player_time = history._player_time
             self._pending_map = history._pending_map
+            self._departed_map = history._departed_map
             self._entered = history._entered
             recovered = True
         return recovered
@@ -242,7 +255,8 @@ class Radar(KiboTracker):
     def _reset_world(self, map_id):
         if map_id is not None and self.map_id is not None:
             self._remember_encounters()
-            self._remember_completed_objects()
+            if self._active_world == self._encounter_worlds.get(self.map_id):
+                self._remember_completed_objects()
         super()._reset_world(map_id)
         self._kibo_sightings = {}
         self._ordinary_rosters = {}
@@ -270,7 +284,6 @@ class Radar(KiboTracker):
             if not subscription_gap:
                 self._completed_by_map.clear()
                 self._encounters_by_map.clear()
-                self._encounter_kibo_details.clear()
                 self._encounter_worlds.clear()
                 self._read_books.clear()
                 self._book_task_states.clear()
@@ -394,20 +407,20 @@ class Radar(KiboTracker):
         if (notification.get("cmd") == 256 and map_id and creator and entrant
                 and self.player_id in (None, entrant) and as_int(world.get("map_id")) in (None, map_id)):
             identity = (creator, as_int(notification.get("area_line")) or 0)
-            if identity != self._encounter_worlds.get(map_id, identity):
+            previous = self._encounter_worlds.get(map_id, identity)
+            self._encounter_worlds[map_id] = identity
+            if identity != previous:
                 self._completed_by_map.pop(map_id, None)
-                self._encounters_by_map.pop(map_id, None)
-                self._encounter_kibo_details.pop(map_id, None)
                 self._collected_books_by_map.pop(map_id, None)
                 self._book_maps_synced.discard(map_id)
                 if map_id == self.map_id:
-                    self._group_kibos.clear()
-                    self._last_seen_kibos.clear()
-                    self._object_state.clear()
                     self._enter_map(map_id)
-            self._encounter_worlds[map_id] = identity
+                # Only the player's solo world can be revisited with a partial roster.
+                if previous != (entrant, 0):
+                    self._encounters_by_map.pop((map_id, previous), None)
         if not super()._world(world, notification):
             return False
+        self._active_world = self._encounter_worlds.get(self.map_id)
         if notification.get("cmd") == 5 and "objs" in world:
             # The world reset supplies collected books beyond the local area.
             self._book_maps_synced.add(self.map_id)

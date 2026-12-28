@@ -956,6 +956,30 @@ class PuzzlePacketTests(unittest.TestCase):
         self.enter(map_id=100)
         self.assertFalse(self.tracker.snapshot("Replay")["targets"])
 
+    def test_solo_encounters_survive_multiplayer_without_crossing_lines(self):
+        self.tracker = self.load_radar_plugin().model
+
+        def visit(line, *objects):
+            self.packet(9103, {"cmd": 256, "map_id": 101, "player_id": 1, "creator_id": 1,
+                               "area_line": line, "map_info": {"objs": list(objects)}})
+            return {row["markerId"]: (row["label"], row["x"])
+                    for row in self.tracker.snapshot("Replay")["targets"]
+                    if row["category"] == "special_kibo"}
+
+        special = {"obj_id": 6500446, "active": True, "expand_data": {"battle_group": {
+            "world_indexes": [0, 1], "special_index": 1, "special_type": 4}}}
+        rare = {"obj_id": 200281, "active": True, "pos": {"x": -6595},
+                "expand_data": {"battle_group": {"world_indexes": [0], "monsters": [{}]}}}
+        solo = visit(0, special, rare)
+        self.assertEqual(len(solo), 2)
+        self.assertEqual(solo["kibo:group:200281:500313"][1], -6595)
+        self.assertEqual(set(visit(6, dict(special, obj_id=6500485))), {"kibo:object:6500485:1"})
+        self.assertEqual(visit(0), solo)
+        self.assertFalse(visit(6))
+        self.assertFalse(visit(0, dict(special, active=False), dict(rare, complete=True)))
+        self.assertFalse(visit(6))
+        self.assertFalse(visit(0))
+
     def test_special_kibo_history_resets_on_world_change_or_capture_loss(self):
         self.tracker = self.load_radar_plugin().model
         group = {"obj_id": 4500080, "expand_data": {"battle_group": {"special_type": 2}}}
@@ -1236,6 +1260,27 @@ class PuzzlePacketTests(unittest.TestCase):
         self.assertFalse(self.markers()["Mount trial 70"]["unverified"])
         self.packet(9400, {"all_sync": True})
         self.assertNotIn("Mount trial 70", self.markers())
+
+    def test_delayed_departure_move_does_not_discard_destination_refresh(self):
+        self.enter(map_id=200)
+        self.packet(9100, {"map_id": 100}, direction=1)
+        self.enter(map_id=100)
+
+        def move(map_id, timestamp):
+            self.packet(11073, {"move_msg": {"map_id": map_id, "move": [
+                {"uuid": HERO, "info": {"pos": {"x": 200}, "timestamp": str(timestamp)}}
+            ]}}, direction=1)
+
+        move(200, 101)
+        self.assertEqual(self.tracker.map_id, 100)
+        coffer = {"obj_id": 10001012, "active": True, "pos": {"x": 1800}, "expand_data": {
+            "dynamic_obj": {"spawner_id": 50060, "source_type": "DOST_WORLD_REFRESH"}}}
+        self.packet(9103, {"cmd": 5, "map_id": 100, "map_info": {"objs": [coffer]}})
+        move(100, 102)
+        self.assertIn("Daily treasure chest 10001012", self.markers())
+        self.packet(9100, {"map_id": 200}, direction=1)
+        move(200, 103)
+        self.assertEqual(self.tracker.map_id, 200)
 
     def test_map_transition_and_capture_loss_do_not_show_stale_markers(self):
         self.enter({"obj_id": 11, "active": True, "complete": False})
